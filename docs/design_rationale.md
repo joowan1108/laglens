@@ -120,3 +120,7 @@ Channel rankings follow Munzner [1] (based on Cleveland & McGill [2] and Heer & 
 18. E. R. Tufte. *The Visual Display of Quantitative Information*, 1983.
 19. M. Brehmer, B. Lee, B. Bach, N. H. Riche, T. Munzner. Timelines revisited: A design space and considerations for expressive storytelling. *IEEE TVCG* 23(9), 2017.
 20. C. Plaisant, B. Milash, A. Rose, S. Widoff, B. Shneiderman. LifeLines: Visualizing personal histories. *ACM CHI* 1996.
+
+## Control schedule "Sync late" (PushT)
+
+Equal latency does not isolate the strategy at h = 4: sync executes actions 1 … h of every chunk, async at d = 4 actions 5 … 4+h. The control (sync without latency on actions 5 …, `generate_rollouts.py --sync-skip 4`, 3 horizons × 3 runs) is shown as its own strategy, light sync blue with a triangle, at d = 0, so A compares it with every schedule at the same h (the "against d = 0" rule) and B shows it next to sync. It joins A's test family, so PushT has more compared pairs than Catch.

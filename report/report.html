@@ -47,12 +47,12 @@
 <div class="abs">
   A robot policy plans a <b>chunk</b> of 16 actions from one camera picture and executes the first <i>h</i> of them (<b>horizon</b>). The plan is ready only <i>d</i> × 100 ms after the picture (<b>latency</b>), so the robot either <b>waits</b> (sync) or keeps moving on the old plan and switches when the new one arrives (<b>async</b>: naive, or inpaint, which makes the new plan continue the old one).
   Labs choose a strategy and <i>h</i> from success rates alone. <b>LagLens</b> compares 21 such schedules on the same 30 start states, three runs each, in two tasks, and links five d3.js views from “which schedule is better at my latency, beyond chance?” down to “which chunk switch broke this episode?”.
-  We find that where the world moves, latency costs sync by <b>standing still</b> while naive async hides 400 ms; that at a short horizon in PushT a control run traces the gap to <b>which part of each plan</b> is executed; and that one run hides most of these effects.
+  We find that where the world moves, latency costs sync through <b>standing still</b>, while naive async at 400 ms shows no detectable loss; that at a short horizon in PushT a control run traces the gap to <b>which part of each plan</b> is executed; and that one run hides most of these effects.
 </div>
 
 <h2>1 · What: Data Abstraction</h2>
-<p>We generated the data in simulation. <b>PushT</b>: push a T-block onto a goal with the pretrained <code>lerobot/diffusion_pusht</code> policy. <b>Catch the ball</b> (ours): touch a rolling ball within 8 s, with a small Diffusion Policy we trained. Schedules: strategy × <i>d</i> ∈ {0, 2, 4} × <i>h</i> ∈ {4, 8, 11} = 21, each run three times (run 0 + two re-runs with other sampling noise) from the start states 1000–1029.
-  <b>Dataset:</b> a <b>table</b> of 3,780 episodes × 23 attributes; each run-0 episode links to <b>temporal</b> tables of steps (183,282) and chunks (25,805, 16 planned 2-D actions each) in a 2-D <b>spatial</b> workspace. Keys define the item; everything else is a value.</p>
+<p>We generated the data in simulation. <b>PushT</b>: push a T-block onto a goal with the pretrained <code>lerobot/diffusion_pusht</code> policy. <b>Catch the ball</b> (ours): touch a rolling ball within 8 s, with a small Diffusion Policy we trained. Schedules: strategy × <i>d</i> ∈ {0, 2, 4} × <i>h</i> ∈ {4, 8, 11} = 21, each run three times (run 0 + two re-runs with other sampling noise) from the start states 1000–1029. For PushT a control, <b>Sync late</b>, runs sync without latency on actions 5 … of each chunk (the part async executes at <i>d</i> = 4; 3 horizons × 3 runs).
+  <b>Dataset:</b> a <b>table</b> of 4,050 episodes × 23 attributes; each run-0 episode links to <b>temporal</b> tables of steps (202,070) and chunks (28,764, 16 planned 2-D actions each) in a 2-D <b>spatial</b> workspace. Keys define the item; everything else is a value.</p>
 <table>
   <tr><th>Attribute</th><th>Type</th><th>Levels / range</th><th>Meaning</th></tr>
   <tr><td>task, strategy <span class="k">KEY</span></td><td>nominal</td><td>PushT, Catch · sync, naive, inpaint</td><td>task; how a new chunk replaces the old one</td></tr>
@@ -62,7 +62,7 @@
   <tr><td>idle_frac ↓</td><td>ratio</td><td>0.00–0.60</td><td>share of steps standing still (what sync pays)</td></tr>
   <tr><td>think_motion ↓</td><td>ratio (px)</td><td>0.0–312.4</td><td>robot motion between picture and plan (outdated plan)</td></tr>
   <tr><td>jump ↓</td><td>ratio (px)</td><td>0.3–489.8</td><td>new plan's first action vs. old plan's next one (what naive pays)</td></tr>
-  <tr><td>coverage · distance · steps · …</td><td>ratio</td><td>0.00–0.99 · 31–467 px · 74–300</td><td>outcome detail; 10 further values (path, jerk, # chunks, …)</td></tr>
+  <tr><td>coverage · distance · steps · …</td><td>ratio</td><td>0.00–0.99 · 31–467 px · 46–300</td><td>outcome detail; 10 further values (path, jerk, # chunks, …)</td></tr>
 </table>
 
 <h2>2 · Who: Personas</h2>
@@ -91,7 +91,7 @@
   <img src="../image.png">
   <figcaption><b>Figure 1.</b> LagLens. All five views share one baseline/candidate pair, one start state and one selection.</figcaption>
 </figure>
-<p>Each strategy pays for latency differently: sync with <b>idle</b> time, async with <b>outdated plans</b>, naive async also with <b>jumps</b>. The header asks one question for A–C (Success · Idle · Outdated plan · Jump). Because one run of 30 start states is noisy, every difference is shown next to the spread of three runs and tested. A compares only pairs with one cause (102 of 210: same latency, or same strategy and <i>h</i> across latencies, or against <i>d</i> = 0); the others are hatched.</p>
+<p>Each strategy pays for latency differently: sync with <b>idle</b> time, async with <b>outdated plans</b>, naive async also with <b>jumps</b>. The header asks one question for A–C (Success · Idle · Outdated plan · Jump). Because one run of 30 start states is noisy, every difference is shown next to the spread of three runs and tested. A compares only pairs with one cause (102 of the 210 pairs of the 21 schedules: same latency, or same strategy and <i>h</i> across latencies, or against <i>d</i> = 0); the others are hatched.</p>
 <table>
   <tr><th style="width:17%">View (task)</th><th style="width:55%">Idiom — why</th><th>Interaction</th></tr>
   <tr><td><b>A</b> Pair Overview (T1, T2)</td><td><b>Matrix</b> baseline × candidate, colour = difference on the same start states (purple = better); <b>frame</b> = unlikely chance. An overview of all pairs, so the pair is chosen from the data, not from a drop-down. A <b>ranking strip</b> sorts the schedules at one latency.</td><td>click a cell = that pair everywhere; latency filter</td></tr>
@@ -112,27 +112,27 @@
 <p><code>src/</code>: ES modules + <b>d3.js v7 only</b>; one shared state with a <code>d3.dispatch</code> bus links the views; replay logs load lazily per schedule; URL parameters reproduce every figure. <code>scripts/</code> generate the rollouts, derive the metrics and fill every number in this report from the data. <code>ui_test.py</code> runs 76 checks in a headless browser (all pass) and recomputes A's frames independently.</p>
 
 <h2>7 · Case Study: Mara chooses a schedule for 400 ms</h2>
-<p>Mara opens LagLens on PushT at <i>d</i> = 4 (her latency), then switches the task to Catch to see whether the answer holds in a moving world. Numbers are net successes of 90 episodes (30 start states × 3 runs).</p>
+<p>Mara opens LagLens on PushT at <i>d</i> = 4 (her latency), then switches the task to Catch to see whether the answer holds in a moving world. Differences are in percentage points of success over 30 start states × 3 runs, as A and B show them.</p>
 <div class="cols" style="align-items:flex-start">
   <figure style="flex:1.2"><img src="fig_pairs.png"><figcaption><b>Figure 3.</b> A (with ranking; ▌ = not distinguishable from the best) and B, PushT, pair sync d4 h4 → inpaint d4 h4.</figcaption></figure>
   <figure style="flex:0.8"><img src="fig_catch_pairs.png"><figcaption><b>Figure 4.</b> A and B, Catch, baseline sync d0 h4: sync falls with latency, async stays near the baseline.</figcaption></figure>
 </div>
-<div class="find"><b class="f">Finding 1: where the world moves, latency costs standing still, and async hides it.</b>
-  At equal <i>d</i> and <i>h</i>, all strategies plan from equally old pictures; only sync also stands still (51 % of the steps at <i>d</i>4 <i>h</i>4). In <b>Catch</b>, sync loses −41, −40 and −22 from <i>d</i> = 0 to 4 (and −24 already at 200 ms), while naive async at 400 ms is not distinguishable from sync without latency at any <i>h</i> (Fig. 4). Fig. 5 shows why: sync stands still while the ball rolls away. In <b>PushT</b>, where the block waits, sync also loses at <i>h</i> ≥ 8 (−20, −15), but async at <i>d</i> = 4 is lower than sync without latency too (four cases, one framed), so whether async avoids the cost there is not established.</div>
+<div class="find"><b class="f">Finding 1: where the world moves, latency costs sync through standing still; naive async shows no detectable loss.</b>
+  At equal <i>d</i> and <i>h</i>, all strategies plan from equally old pictures; only sync also stands still (51 % of the steps at <i>d</i>4 <i>h</i>4). In <b>Catch</b>, sync loses −46, −44 and −24 from <i>d</i> = 0 to 4 (and −27 already at 200 ms), while naive async at 400 ms is not distinguishable from sync without latency at any <i>h</i> (Fig. 4); inpaint is, in three settings, framed below it (d2 h4, d2 h8, d4 h8). Fig. 5 shows why: sync stands still while the ball rolls away. In <b>PushT</b>, where the block waits, sync also loses at <i>h</i> ≥ 8 (−22, −17), but async at <i>d</i> = 4 is lower than sync without latency too (four cases, one framed), so whether async avoids the cost there is not established.</div>
 <div class="cols" style="align-items:flex-start">
   <figure style="flex:0.75"><img src="fig_f5_catch.png"><figcaption><b>Figure 5.</b> D, Catch, start state 1010, t = 20: sync (black) is still 262 px from the ball and never touches it; inpaint (orange) touches it at t = 24.</figcaption></figure>
   <div style="flex:1.25">
     <div class="find"><b class="f">Finding 2: in PushT at <i>h</i> = 4, which part of the plan is executed decides, not latency.</b>
-      At <i>d</i> = 4, <i>h</i> = 4, sync succeeds in 11 %, naive in 39 % and inpaint in 62 % (mean of three runs). With <i>h</i> ≥ 8 none of the 12 strategy pairs at equal latency is framed, and the ranking marks 7 of the 9 schedules at <i>d</i> = 4 as not distinguishable from the best (Fig. 3). Why is sync so poor at <i>h</i> = 4, even without latency (22 %)? Sync executes actions 1–4 of every plan, async at <i>d</i> = 4 actions 5–8. A control run of sync without latency that executes actions 5–8 succeeds in 53 % (+28 over normal sync, p < 0.001), not distinguishable from inpaint <i>d</i>4 <i>h</i>4 (p = 0.170); at <i>h</i> = 8 and 11 the part makes no difference (−5, −6). The first actions of a plan are the weak ones.</div>
+      At <i>d</i> = 4, <i>h</i> = 4, sync succeeds in 11 %, naive in 39 % and inpaint in 62 % (mean of three runs). With <i>h</i> ≥ 8 none of the 12 strategy pairs at equal latency is framed, and the ranking marks 7 of the 9 schedules at <i>d</i> = 4 as not distinguishable from the best (Fig. 3). Why is sync so poor at <i>h</i> = 4, even without latency (22 %)? Sync executes actions 1–4 of every plan, async at <i>d</i> = 4 actions 5–8. The control <b>Sync late</b> (in A and B), sync without latency on actions 5–8, succeeds in 53 % (+31 over normal sync, p < 0.001), not distinguishable from inpaint <i>d</i>4 <i>h</i>4 (p = 0.170); at <i>h</i> = 8 and 11 the part makes no difference (−6, −7). The first actions of a plan are the weak ones.</div>
     <div class="find"><b class="f">Finding 3: one run hides most effects.</b>
-      Tested on run 0 alone, A frames 14 (PushT) and 16 (Catch) pairs; on all three runs 35 and 39. Yet a plain re-run flips 4–17 PushT start states, so a single flip in C is weak evidence; C marks the flips that do not repeat (≈).</div>
+      Tested on run 0 alone, A frames 15 (PushT, incl. the control) and 16 (Catch) pairs; on all three runs 41 and 39. Yet a plain re-run flips 4–18 PushT start states, so a single flip in C is weak evidence; C marks the flips that do not repeat (≈).</div>
   </div>
 </div>
 <div class="cols" style="align-items:flex-start">
   <figure style="flex:1"><img src="fig_f3_replay.png"><figcaption><b>Figure 6.</b> D and E, PushT start state 1017: inpaint (black, succeeds) vs. naive (orange, fails); cursor at t = 160.</figcaption></figure>
   <div style="flex:1">
-    <div class="find"><b class="f">Finding 4: in PushT at <i>h</i> = 4, inpainting rescues what naive's jumps break.</b>
-      At <i>d</i>4 <i>h</i>4, inpaint beats naive by +21. In start state 1017 (Fig. 6), E shows naive's jumps growing to 239 px at t = 160; D shows the new plan starting on the other side of the block, and the T slides out of the goal (92 → 61 %). C (Fig. 7) shows the pattern over all start states: those that fail under naive have larger jumps (43–54 vs. 23–29 px). At <i>h</i> ≥ 8, and in Catch, no difference between naive and inpaint is established.</div>
+    <div class="find"><b class="f">Finding 4: in PushT at <i>h</i> = 4, inpainting beats naive, and naive's failures come with large jumps.</b>
+      At <i>d</i>4 <i>h</i>4, inpaint beats naive by +23 points. In start state 1017 (Fig. 6), E shows naive's jumps growing to 239 px at t = 160; D shows the new plan starting on the other side of the block, and the T slides out of the goal (92 → 61 %). C (Fig. 7) shows the association over all start states: those that fail under naive have larger jumps (43–54 vs. 23–29 px). Jumps alone do not explain failure, though: naive <i>d</i>2 <i>h</i>4 has much smaller jumps (median 11 px vs. 38 px) yet succeeds no more often (36 vs. 39 %). At <i>h</i> ≥ 8, and in Catch, no difference between naive and inpaint is established.</div>
     <figure><img src="fig_f4_shift.png"><figcaption><b>Figure 7.</b> C, PushT, naive d4 h4 → inpaint d4 h4, <i>show</i> = Jump: start states that naive fails (top band) have its longest jumps.</figcaption></figure>
   </div>
 </div>

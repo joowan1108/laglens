@@ -7,7 +7,7 @@
 // joined by a thin line: the spread that chance alone produces. Filled = unlikely to be chance (the
 // three-run test of A, FDR 5 %).
 import { state, update, bus } from "../state.js";
-import { DATA, STRATEGIES, STRAT_LABEL, LATENCIES, HORIZONS, label, aggregate, aggregateRuns, missingReason, reruns, whyNot, defined } from "../data.js";
+import { DATA, STRATEGIES, STRAT_LABEL, STRAT_SHORT, LATENCIES, HORIZONS, label, aggregate, aggregateRuns, missingReason, reruns, whyNot, defined } from "../data.js";
 import { COLOR, STRAT_COLOR, STRAT_SYMBOL, METRICS, fmtMetric, showTip, hideTip, size, NA_JUMP } from "../util.js";
 import { flips, testLine } from "./pairs.js";
 
@@ -17,6 +17,7 @@ const STRAT_DEF = {
   sync: "waits (robot idle) until the new chunk is ready",
   naive: "keeps executing the old chunk, then switches to the new one",
   inpaint: "like naive, but the new chunk is generated to continue the old plan",
+  late: "control (PushT): sync without latency that executes actions 5 … of each chunk, the part async executes at d = 4",
 };
 // signed difference in the unit of the question: points for shares, px for the px costs
 const pts100 = (v) => { const k = METRICS[state.metric].pct ? v * 100 : v; const a = Math.abs(k); return `${k > 0 ? "+" : k < 0 ? "−" : "±"}${a >= 10 || METRICS[state.metric].pct ? Math.round(a) : a.toFixed(1)}`; };
@@ -30,7 +31,7 @@ export function initResponse() {
       .on("mouseenter", () => { hoverStrat = s; render(); }).on("mouseleave", () => { hoverStrat = null; render(); });
     it.append("svg").attr("width", 12).attr("height", 12).append("path")
       .attr("transform", "translate(6,6)").attr("d", d3.symbol(STRAT_SYMBOL[s], 52)()).attr("fill", STRAT_COLOR[s]);
-    it.append("span").text({ sync: "Sync", naive: "Naive", inpaint: "Inpaint" }[s]);
+    it.append("span").text(STRAT_SHORT[s]);
   }
   lg.append("span").attr("class", "li").attr("title", "execution horizon h: how many actions of each chunk are executed before switching to the next chunk")
     .html(['', '5 3', '9 2 2 2'].map((da, k) => `<svg width="13" height="8"><line x1="0" x2="13" y1="4" y2="4" stroke="#555" stroke-width="2"${da ? ` stroke-dasharray="${da}"` : ""}/></svg>h${HORIZONS[k]}`).join(" "));
@@ -63,7 +64,7 @@ function points() {
 
 // one plot for both horizons, so baseline and candidate are always in the same frame:
 // hue + shape = strategy, solid = h 4, dashed = h 8, dash-dot = h 11; points of one latency are dodged side by side
-const DODGE = { sync4: -24, sync8: -18, sync11: -12, naive4: -3, naive8: 3, naive11: 9, inpaint4: 15, inpaint8: 21, inpaint11: 27 };
+const DODGE = { late4: -40, late8: -35, late11: -30, sync4: -24, sync8: -18, sync11: -12, naive4: -3, naive8: 3, naive11: 9, inpaint4: 15, inpaint8: 21, inpaint11: 27 };
 const DASH = { 4: null, 8: "5 3", 11: "9 2 2 2" };
 const key = (p) => `${p.strat}${p.h}`;
 
@@ -71,6 +72,7 @@ function render() {
   const n = state.brushed ? state.brushed.size : DATA.seeds.length;
   const { w, h } = size(root.node());
   svg.attr("width", w).attr("height", h);
+  d3.select('#responseControls .li[data-strat="late"]').style("display", DATA.schedules.some((q) => q.strategy === "late") ? null : "none");
   const pts = points();
   // a cost that is not defined for the baseline (jump of async d4 h11) has no zero line to draw against
   if (!pts.length || !defined(state.ref, state.metric)) {
@@ -133,7 +135,7 @@ function render() {
     const ps = main.filter((p) => p.strat === s && p.h === hz).sort((a, b) => a.d - b.d);
     if (!ps.length) continue;
     const zero = main.find((p) => p.strat === "sync" && p.d === 0 && p.h === hz);
-    lines.push({ k: `${s}${hz}`, s, hz, ps, lead: s !== "sync" && zero ? [zero, ps[0]] : null });
+    lines.push({ k: `${s}${hz}`, s, hz, ps, lead: s !== "sync" && s !== "late" && zero ? [zero, ps[0]] : null });
   }
   const line = d3.line().x(lx).y((p) => y(p.v));
   svg.select("g.lines").selectAll("g.sl").data(lines, (l) => l.k).join((en) => {
@@ -230,7 +232,7 @@ function tipHtml(p) {
     else if (p.f) html += `<br>${testLine(p.f)} · <b>${state.brushed ? "no test on a selection made from the outcomes" : p.sig ? "unlikely to be chance" : `not established with ${p.f.n} start states × ${p.f.nr} runs`}</b>`;
   }
   if (p.reAbs.length) html += `<br><span class="k">its three runs:</span> ${p.reAbs.map((v) => fmtMetric(state.metric, v)).join(", ")} <span class="k">(hollow marks)</span>`;
-  if (p.strat !== "sync" && p.d === 0) html += `<br><span class="k">${missingReason(p.strat, 0, p.h)}</span>`;
+  if (p.strat !== "sync" && p.strat !== "late" && p.d === 0) html += `<br><span class="k">${missingReason(p.strat, 0, p.h)}</span>`;
   return `${html}<br><span class="k">click = candidate · shift-click = baseline</span>`;
 }
 

@@ -1,18 +1,18 @@
 PASS  guide shown on first visit
 PASS  guide closes
 PASS  A pair overview and B latency response are shown together
-PASS  A opens at my latency d = 4, like the default pair: the 9 schedules at d = 4 plus the 3 sync d0 references (12 × 12)
+PASS  A opens at my latency d = 4, like the default pair: the schedules at d = 4 plus the d0 references (sync and the late control; 15 × 15)
 PASS  pair overview frames pairs whose paired difference is unlikely to be chance
 PASS  pair overview tooltip gives rescued / lost start states and the chance level
 PASS  clicking a cell sets baseline (row) and candidate (column)
 PASS  the selected pair is marked in the overview
-PASS  A latency filter keeps the d = 4 schedules plus the sync d0 reference (12 × 12)
-PASS  A prints the difference in the 96 comparable cells when there is room
+PASS  A latency filter keeps the d = 4 schedules plus the d0 references (15 × 15)
+PASS  A prints the difference in every compared cell when the cells are large enough, else in none
 PASS  B shades my latency
 PASS  A back to all latencies
-framed ordered cells: 70
-PASS  A frames are corrected over the 102 comparable pairs (FDR): 70 framed ordered cells in PushT (35 pairs)
-PASS  A hatches the 108 pairs that are not compared (216 ordered cells), not clickable
+framed ordered cells: 82
+PASS  A frames are corrected over the 132 comparable pairs (FDR): 82 framed ordered cells in PushT (41 pairs)
+PASS  A hatches the 144 pairs that are not compared (288 ordered cells), not clickable
 PASS  a pair with d = 0 is compared only at the same h
 PASS  a candidate that is not comparable with the baseline is refused, nothing is moved, and A says why
 PASS  the header has no pair controls: no menus, no name chips, no swap (the pair is chosen in A)
@@ -22,7 +22,7 @@ PASS  B draws the schedules that are not compared with the baseline as dashed ou
 PASS  B puts the baseline chosen in A on the zero line
 PASS  a row label in A sets only the baseline, and B's values change with it
 PASS  B marks the candidate's distance to the baseline
-rendered marks: {'#response g.pm': 21, '#seedtable rect.c': 60, '#seedtable g.db': 30, '#workspace g.wp': 2, '#pairs rect.pc': 441, '#timeline .bars rect': 87, '#timeline .think rect': 87}
+rendered marks: {'#response g.pm': 24, '#seedtable rect.c': 60, '#seedtable g.db': 30, '#workspace g.wp': 2, '#pairs rect.pc': 576, '#timeline .bars rect': 49, '#timeline .think rect': 49}
 PASS  all five views rendered (A matrix, B curves, C cells + dumbbells, D board, E tracks)
 PASS  B click sets candidate
 PASS  B shift-click sets reference

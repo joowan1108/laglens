@@ -154,6 +154,8 @@ def three_run_tokens(eps):
     """The findings, stated on all three runs (as A frames them); the build stops if a stated pattern fails."""
     t = {}
     sgn = lambda v: f"+{v}" if v > 0 else f"−{-v}" if v < 0 else "±0"
+    # differences are reported in percentage points of success (as A's cells and B's labels show them):
+    # net successes over 30 start states × 3 runs, × 100 / 90
     for task, P in (("pusht", "P"), ("catch", "C")):
         ep = eps[task]
         base, pairs, q = fdr3(ep)
@@ -163,11 +165,12 @@ def three_run_tokens(eps):
         t[f"{P}_NSIG0"] = sum(v < 0.05 for v in fdr(ep)[2].values())
         t[f"{P}_UNFRAMED3"] = len(pairs) - len(sig)
         net = lambda a, b: test3(ep, a, b)[2]
+        pts = lambda v: sgn(round(100 * v / (3 * len(ep[base[0]]))))
         for h in HS:
             for d in (2, 4):  # what latency costs sync
-                t[f"{P}_W{d}_{h}"], t[f"{P}_W{d}Q_{h}"] = sgn(net(f"sync_d0_h{h}", f"sync_d{d}_h{h}")), Q(f"sync_d0_h{h}", f"sync_d{d}_h{h}")
+                t[f"{P}_W{d}_{h}"], t[f"{P}_W{d}Q_{h}"] = pts(net(f"sync_d0_h{h}", f"sync_d{d}_h{h}")), Q(f"sync_d0_h{h}", f"sync_d{d}_h{h}")
             for c in ("naive", "inpaint"):  # async at d = 4 against no latency
-                t[f"{P}_{c[0].upper()}0_{h}"], t[f"{P}_{c[0].upper()}0Q_{h}"] = sgn(net(f"sync_d0_h{h}", f"{c}_d4_h{h}")), Q(f"sync_d0_h{h}", f"{c}_d4_h{h}")
+                t[f"{P}_{c[0].upper()}0_{h}"], t[f"{P}_{c[0].upper()}0Q_{h}"] = pts(net(f"sync_d0_h{h}", f"{c}_d4_h{h}")), Q(f"sync_d0_h{h}", f"{c}_d4_h{h}")
         # plans are equally old for every strategy at equal d and h
         stale = {c: mean3(ep, f"{c}_d4_h4", "staleness_mean") for c in STRATS}
         assert max(stale.values()) - min(stale.values()) < 0.1, stale
@@ -183,7 +186,7 @@ def three_run_tokens(eps):
         # naive vs. inpaint (mean of three runs) at every latency > 0 and h
         t[f"{P}_NGEI"] = sum(mean3(ep, f"naive_d{d}_h{h}") >= mean3(ep, f"inpaint_d{d}_h{h}") for d in (2, 4) for h in HS)
         t[f"{P}_NI_SIG"] = sum(Q(f"naive_d{d}_h{h}", f"inpaint_d{d}_h{h}") < 0.05 for d in (2, 4) for h in HS)
-        t[f"{P}_NI44"], t[f"{P}_NI44Q"] = sgn(net("naive_d4_h4", "inpaint_d4_h4")), Q("naive_d4_h4", "inpaint_d4_h4")
+        t[f"{P}_NI44"], t[f"{P}_NI44Q"] = pts(net("naive_d4_h4", "inpaint_d4_h4")), Q("naive_d4_h4", "inpaint_d4_h4")
         # the waiting cost per run (run 0, re-run 1, re-run 2) at h = 8
         t[f"{P}_W8_RUNS"] = [round(100 * (sum(int(r["success"]) for r in ep[f"sync_d4_h8{x}"].values()) - sum(int(r["success"]) for r in ep[f"sync_d0_h8{x}"].values())) / 30) for x in ("", "_r1", "_r2")]
         t[f"{P}_W8_R0"] = flips(ep, "sync_d0_h8", "sync_d4_h8")
@@ -196,7 +199,13 @@ def three_run_tokens(eps):
             ties = [x for x in at if x == at[0] or Q(at[0], x) >= 0.05]
             t[f"{P}_TIES{d}"] = ties
             t[f"{P}_TIE{d}"] = len(ties)
-        t[f"{P}_I0_4"], t[f"{P}_I0Q_4"] = sgn(net("sync_d0_h4", "inpaint_d4_h4")), Q("sync_d0_h4", "inpaint_d4_h4")
+        t[f"{P}_I0_4"], t[f"{P}_I0Q_4"] = pts(net("sync_d0_h4", "inpaint_d4_h4")), Q("sync_d0_h4", "inpaint_d4_h4")
+    # Finding 4's counter-case: jump size vs. success of naive at d2 h4 and d4 h4 (all three runs)
+    ep = eps["pusht"]
+    jm = lambda sid: st.median(float(r["jump_mean"]) for x in ("", "_r1", "_r2") for r in ep[sid + x].values() if r["jump_mean"] != "")
+    t["J_N24"], t["J_N44"] = f"{jm('naive_d2_h4'):.0f}", f"{jm('naive_d4_h4'):.0f}"
+    t["P_M_NAIVE_D2_4"] = f"{100 * mean3(ep, 'naive_d2_h4'):.0f}"
+    assert jm("naive_d2_h4") < jm("naive_d4_h4") / 2 and mean3(ep, "naive_d2_h4") <= mean3(ep, "naive_d4_h4"), "Finding 4 counter-case"
     f2 = lambda v: f"{v:.3f}" if v >= 0.001 else "< 0.001"
     # --- the patterns the text states ---
     P_, C_ = (lambda k: t["P_" + k]), (lambda k: t["C_" + k])
@@ -241,7 +250,8 @@ def control_tokens(eps):
         t[f"CTRL_M_{h}"] = f"{rate:.0f}"
         for other, tag in ((f"sync_d0_h{h}", "S"), (f"inpaint_d4_h{h}", "I"), (f"naive_d4_h{h}", "N")):
             diffs = [kc[s_] - k3(ep, other, s_) for s_ in kc]
-            t[f"CTRL_{tag}_{h}"] = (f"+{sum(diffs)}" if sum(diffs) > 0 else f"−{-sum(diffs)}" if sum(diffs) < 0 else "±0")
+            v = round(100 * sum(diffs) / (3 * len(diffs)))  # percentage points
+            t[f"CTRL_{tag}_{h}"] = (f"+{v}" if v > 0 else f"−{-v}" if v < 0 else "±0")
             p_ = signflip(diffs)
             t[f"CTRL_{tag}P_{h}"] = f"{p_:.3f}" if p_ >= 0.001 else "< 0.001"
             t[f"CTRL_{tag}PV_{h}"] = p_
@@ -363,7 +373,6 @@ def report_tokens():
         t[f"{P}_SYNC2_RANGE"] = rng_([f"sync_d2_h{h}" for h in HS])
         t[f"{P}_ASYNC2_RANGE"] = rng_([f"{c}_d2_h{h}" for c in ("naive", "inpaint") for h in HS])
     # the sentences in the report state these as facts: stop the build if the data say otherwise
-    assert t["P_NCMP"] == t["C_NCMP"] and t["P_NPAIRS"] == t["C_NPAIRS"]
     assert t["F5_ALL_LEFT"] == "all"
     t["H_SVG"] = h_svg(eps)
     t.update(three_run_tokens(eps))

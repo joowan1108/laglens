@@ -1,5 +1,5 @@
 import { state, update, bus, DEFAULTS, guards } from "./state.js";
-import { DATA, TASKS, loadBase, loadRun, comparable, atLatency, whyNot } from "./data.js";
+import { DATA, TASKS, loadBase, loadRun, comparable, atLatency, whyNot, STRAT_SHORT } from "./data.js";
 import { METRICS } from "./util.js";
 import { initResponse, resizeResponse } from "./views/response.js";
 import { initPairs, resizePairs } from "./views/pairs.js";
@@ -36,7 +36,7 @@ function keepComparable(patch, st) {
   out.blocked = `<b>${shortName(tried)}</b> is not compared with the current ${which === "cand" ? "baseline" : "candidate"} (${whyNot(ref, cand)}): click a cell in A to change both`;
   return out;
 }
-const shortName = (id) => { const q = DATA.schedById.get(id); return `${{ sync: "Sync", naive: "Naive", inpaint: "Inpaint" }[q.strategy]} d${q.latency} h${q.horizon}`; };
+const shortName = (id) => { const q = DATA.schedById.get(id); return `${STRAT_SHORT[q.strategy]} d${q.latency} h${q.horizon}`; };
 guards.push(keepComparable);
 
 

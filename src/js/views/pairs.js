@@ -6,7 +6,7 @@
 // success differences that are unlikely to be chance (see seedTest below; costs are described, not
 // tested). Click a cell = load that pair.
 import { state, update, bus } from "../state.js";
-import { DATA, STRATEGIES, HORIZONS, LATENCIES, label, aggregate, aggregateRuns, comparable, whyNot, reruns, rerunFlipText, defined } from "../data.js";
+import { DATA, STRATEGIES, STRAT_SHORT, HORIZONS, LATENCIES, label, aggregate, aggregateRuns, comparable, whyNot, reruns, rerunFlipText, defined } from "../data.js";
 import { COLOR, STRAT_COLOR, STRAT_SYMBOL, METRICS, fmtMetric, showTip, hideTip, size, NA_JUMP } from "../util.js";
 
 const BETTER = "#5e3c99", WORSE = "#8a8a92", MID = "#f7f7f8";
@@ -62,7 +62,7 @@ function schedules() {
   for (const s of STRATEGIES) for (const h of ORDER_H) for (const d of LATENCIES) {
     const id = `${s}_d${d}_h${h}`;
     if (!DATA.schedById.has(id)) continue;
-    if (state.dfocus !== null && d !== state.dfocus && !(s === "sync" && d === 0)) continue;
+    if (state.dfocus !== null && d !== state.dfocus && !((s === "sync" || s === "late") && d === 0)) continue;
     out.push({ id, s, h, d });
   }
   return out;
@@ -101,7 +101,7 @@ function render() {
   const { w, h } = size(root.node());
   svg.attr("width", w).attr("height", h);
   // the ranking strip takes the right side of the panel when there is room for it
-  const SW = w >= 380 ? Math.max(132, Math.min(196, Math.floor(w * 0.36))) : 0;
+  const SW = w >= 380 ? Math.max(150, Math.min(240, Math.floor(w * 0.42))) : 0;
   const m = { l: 70, t: 60, r: 6 + SW, b: 4 };  // room above the cells for rotated labels such as "d0 h11"
   const gaps = 4 * (STRATEGIES.length - 1);
   const cs = Math.max(7, Math.floor(Math.min((w - m.l - m.r - gaps) / n, (h - m.t - m.b - gaps) / n)));
@@ -117,11 +117,11 @@ function render() {
   const groups = STRATEGIES.map((s) => ({ s, ids: S.filter((q) => q.s === s).map((q) => q.id) })).filter((g) => g.ids.length);
   svg.selectAll("g.cb").data(groups, (g) => g.s).join((en) => { const g = en.append("g").attr("class", "cb"); g.append("rect"); g.append("text"); return g; })
     .call((g) => g.select("rect").attr("x", (d) => X(d.ids[0])).attr("y", m.t - 46).attr("width", (d) => d.ids.length * cs - 1).attr("height", 3).attr("fill", (d) => STRAT_COLOR[d.s]))
-    .call((g) => g.select("text").attr("x", (d) => X(d.ids[0])).attr("y", m.t - 48).attr("font-size", 10).attr("font-weight", 700).text((d) => ({ sync: "Sync", naive: "Naive", inpaint: "Inpaint" })[d.s]));
+    .call((g) => g.select("text").attr("x", (d) => X(d.ids[0])).attr("y", m.t - 48).attr("font-size", 10).attr("font-weight", 700).text((d) => (d.ids.length * cs < STRAT_SHORT[d.s].length * 6.2 ? STRAT_SHORT[d.s].split(" ").pop() : STRAT_SHORT[d.s])));
   svg.selectAll("g.rb").data(groups, (g) => g.s).join((en) => { const g = en.append("g").attr("class", "rb"); g.append("rect"); g.append("text"); return g; })
     .call((g) => g.select("rect").attr("x", m.l - 66).attr("y", (d) => Y(d.ids[0])).attr("width", 3).attr("height", (d) => d.ids.length * cs - 1).attr("fill", (d) => STRAT_COLOR[d.s]))
     .call((g) => g.select("text").attr("transform", (d) => `translate(${m.l - 54},${Y(d.ids[0]) + (d.ids.length * cs) / 2}) rotate(-90)`).attr("text-anchor", "middle")
-      .attr("font-size", 9.5).attr("font-weight", 700).text((d) => ({ sync: "Sync", naive: "Naive", inpaint: "Inpaint" })[d.s]));
+      .attr("font-size", 9.5).attr("font-weight", 700).text((d) => (d.ids.length * cs < STRAT_SHORT[d.s].length * 6 ? STRAT_SHORT[d.s].split(" ").pop() : STRAT_SHORT[d.s])));
   // per-schedule labels
   svg.selectAll("text.colL").data(S, (q) => q.id).join("text").attr("class", "colL axis-title")
     .attr("transform", (q) => `translate(${X(q.id) + cs / 2 + 3},${m.t - 3}) rotate(-90)`).attr("font-size", lf)
@@ -201,7 +201,10 @@ function ranking(x0, x1, top, bottom, on) {
   // three-run test as the frames in A) are marked with a bar at the left edge
   const best = up && rows.length ? rows[0].id : null;
   const tie = (r) => !!best && (r.id === best || !flips(best, r.id, null).sig);
-  const lw = 62, ax0 = x0 + lw, ax1 = x1 - 12;
+  // right column: difference to the best in points (mean of three runs), so a tie still shows its size
+  const dw = up ? 30 : 0;
+  const lw = 62, ax0 = x0 + lw, ax1 = x1 - 12 - dw;
+  const dBest = (r) => (best && r.id !== best ? aggregateRuns(r.id, state.metric, null, best) : null);
   const hi = up ? 1 : (d3.max(rows.flatMap((r) => r.runs)) || 1) * 1.05;
   const x = d3.scaleLinear().domain([0, hi]).range([ax0, ax1]);
   const rh = Math.max(13, Math.min(22, (bottom - top - 44) / Math.max(1, rows.length)));
@@ -220,11 +223,13 @@ function ranking(x0, x1, top, bottom, on) {
     .attr("fill", (r) => (r.id === state.cand ? "#fdf3dc" : r.id === state.ref ? "#ececf0" : "transparent")).attr("rx", 3);
   row.selectAll("rect.tie").data((r) => (tie(r) ? [r] : [])).join("rect").attr("class", "tie")
     .attr("x", x0 - 6).attr("y", -rh / 2 + 1).attr("width", 3).attr("height", rh - 2).attr("fill", "#5e3c99");
+  row.selectAll("text.db").data((r) => (up && has(r) ? [r] : [])).join("text").attr("class", "db axis-title").attr("x", x1 - 2).attr("y", 4)
+    .attr("text-anchor", "end").attr("font-size", 10.5).text((r) => { const q = dBest(r); return q ? `${q.v < 0 ? "−" : "+"}${Math.abs(Math.round(q.v * 100))}` : "best"; });
   row.select(".sym").attr("transform", `translate(${x0 + 4},0)`).attr("d", (r) => d3.symbol(STRAT_SYMBOL[r.s], 26)()).attr("fill", (r) => STRAT_COLOR[r.s]);
   row.select(".lb").attr("x", x0 + 10).attr("y", 4).attr("font-size", 10.5)
     .attr("font-weight", (r) => (r.id === state.ref || r.id === state.cand ? 800 : 400))
     .attr("fill", (r) => (r.id === state.cand ? "#9a6a00" : COLOR.ink))
-    .text((r) => `${{ sync: "Sync", naive: "Naive", inpaint: "Inpaint" }[r.s]} h${r.h}`);
+    .text((r) => `${STRAT_SHORT[r.s]} h${r.h}`);
   row.selectAll("text.na").data((r) => (has(r) ? [] : [r])).join("text").attr("class", "na axis-title").attr("x", ax0 + 16).attr("y", 3.5).attr("font-size", 9).text("n/a");
   row.select(".span").attr("display", (r) => (has(r) ? null : "none")).attr("x1", (r) => x(d3.min(r.runs) ?? 0)).attr("x2", (r) => x(d3.max(r.runs))).attr("stroke", (r) => STRAT_COLOR[r.s]).attr("stroke-opacity", 0.45).attr("stroke-width", 2);
   row.select(".re").selectAll("circle").data((r) => r.runs.slice(1).map((v) => ({ v, s: r.s }))).join("circle")
@@ -232,7 +237,7 @@ function ranking(x0, x1, top, bottom, on) {
   row.select(".mn").attr("display", (r) => (has(r) ? null : "none")).attr("x1", (r) => x(r.mean ?? 0)).attr("x2", (r) => x(r.mean)).attr("y1", -5).attr("y2", 5).attr("stroke", COLOR.ink).attr("stroke-width", 1.4);
   row.select(".r0").attr("display", (r) => (has(r) ? null : "none")).attr("transform", (r) => `translate(${x(r.runs[0] ?? 0)},0)`).attr("d", (r) => d3.symbol(STRAT_SYMBOL[r.s], 30)()).attr("fill", (r) => STRAT_COLOR[r.s]).attr("stroke", "#fff").attr("stroke-width", 0.8);
   row.on("click", (ev, r) => { hideTip(); update({ cand: r.id }); })
-    .on("mousemove", (ev, r) => showTip(ev, !has(r) ? `<b>${label(r.id)}</b><br><b>n/a</b>: ${NA_JUMP}` : `<b>${label(r.id)}</b><br><span class="k">${Mt.label}, all ${DATA.seeds.length} start states:</span><br>run 0 ${fmtMetric(state.metric, r.runs[0])}${r.runs.length > 1 ? ` · re-runs ${r.runs.slice(1).map((v) => fmtMetric(state.metric, v)).join(", ")} · mean ${fmtMetric(state.metric, r.mean)}` : ""}<br>${up && best && r.id !== best ? `<br>${tie(r) ? "not distinguishable from the best" : "<b>worse than the best</b>"} (${label(best)}; q ${(() => { const qq = flips(best, r.id, null).q; return qq < 0.001 ? "< 0.001" : `= ${qq.toFixed(3)}`; })()})` : up && r.id === best ? "<br>best at this latency" : ""}<br><span class="k">${comparable(state.ref, r.id) ? "click = use as candidate" : "not compared with the current baseline: click a cell in A to change both"}</span>`))
+    .on("mousemove", (ev, r) => showTip(ev, !has(r) ? `<b>${label(r.id)}</b><br><b>n/a</b>: ${NA_JUMP}` : `<b>${label(r.id)}</b><br><span class="k">${Mt.label}, all ${DATA.seeds.length} start states:</span><br>run 0 ${fmtMetric(state.metric, r.runs[0])}${r.runs.length > 1 ? ` · re-runs ${r.runs.slice(1).map((v) => fmtMetric(state.metric, v)).join(", ")} · mean ${fmtMetric(state.metric, r.mean)}` : ""}<br>${up && best && r.id !== best ? `<br>${(() => { const q = dBest(r); return `${Math.round(q.v * 100)} points vs. the best (95 % interval ${Math.round(q.lo * 100)} … ${Math.round(q.hi * 100)})`; })()}<br>${tie(r) ? "not distinguishable from the best" : "<b>worse than the best</b>"} (${label(best)}; q ${(() => { const qq = flips(best, r.id, null).q; return qq < 0.001 ? "< 0.001" : `= ${qq.toFixed(3)}`; })()})` : up && r.id === best ? "<br>best at this latency" : ""}<br><span class="k">${comparable(state.ref, r.id) ? "click = use as candidate" : "not compared with the current baseline: click a cell in A to change both"}</span>`))
     .on("mouseleave", hideTip);
   const yb = y0 + rows.length * rh + 2;
   g.selectAll("g.rax").data([0]).join("g").attr("class", "axis rax").attr("transform", `translate(0,${yb})`)
@@ -240,6 +245,8 @@ function ranking(x0, x1, top, bottom, on) {
     .call((q) => q.select(".domain").attr("stroke", "#c9c9cf"));
   g.selectAll("text.rn").data([0]).join("text").attr("class", "rn axis-title").attr("x", x0).attr("y", Math.min(bottom, yb + 26)).attr("font-size", 8.5)
     .text(up ? "● run 0  ○ re-runs  | mean  ▌ ≈ best" : "● run 0  ○ re-runs  | mean");
+  g.selectAll("text.dh").data(up ? [0] : []).join("text").attr("class", "dh axis-title").attr("x", x1 - 2).attr("y", top + 13)
+    .attr("text-anchor", "end").attr("font-size", 9).text("vs. best");
   g.selectAll("text.rn").on("mousemove", (ev) => up && showTip(ev, `<b>▌ ≈ best</b>: not distinguishable from the best schedule at this latency (${label(best)}) by the three-run test of A, after correction (FDR 5 %)`)).on("mouseleave", hideTip);
 }
 
@@ -321,6 +328,8 @@ function signFlip(diffs) {
 // one line for tooltips: the result of the test on all three runs
 export function testLine(f) {
   const pq = `sign-flip p ${f.p < 0.001 ? "< 0.001" : `= ${f.p.toFixed(3)}`}${f.q !== null && f.q !== undefined ? `, corrected q ${f.q < 0.001 ? "< 0.001" : `= ${f.q.toFixed(3)}`}` : ""}`;
-  const net = `net ${f.net > 0 ? "+" : f.net < 0 ? "−" : "±"}${Math.abs(f.net)} successes of ${f.nr * f.n} episodes`;
+  // in percentage points, as A's cells and B's labels (net successes over all runs / episodes)
+  const pt = Math.round((100 * f.net) / (f.nr * f.n));
+  const net = `${pt > 0 ? "+" : pt < 0 ? "−" : "±"}${Math.abs(pt)} points`;
   return `all ${f.nr} runs: candidate better in <b>${f.better}</b> start states, worse in <b>${f.worse}</b> (${net}${f.comparable === false ? "" : `; ${pq}`})`;
 }

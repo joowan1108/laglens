@@ -29,7 +29,7 @@ const COSTS = {
 function autoCost() {
   const sch = (id) => DATA.schedById.get(id);
   const waits = (id) => sch(id).strategy === "sync" && sch(id).latency > 0;
-  const async_ = (id) => sch(id).strategy !== "sync";
+  const async_ = (id) => sch(id).strategy === "naive" || sch(id).strategy === "inpaint";
   if (waits(state.ref) || waits(state.cand)) return async_(state.ref) || async_(state.cand) ? "stale" : "idle";
   // when neither side has a jump (async d4 h11), the outdated plan is what they pay instead
   return defined(state.ref, "jump_mean") || defined(state.cand, "jump_mean") ? "jump" : "stale";
@@ -115,7 +115,7 @@ function render() {
   d3.select("#seedNote").html(`run 0: <b>${cnt.get("gain") || 0} rescued</b>, <b>${cnt.get("loss") || 0} lost</b> of ${DATA.seeds.length} start states
     ${nRe ? `· <b>${solid} of these ${flipsN.length} flips</b> come back in all ${nRe + 1} runs of both schedules; <b>≈</b> marks the others · a plain re-run alone flips ${f1(fr)} (baseline) and ${f1(fc)} (candidate) · <b>all ${T.nr} runs: ${T.better} better, ${T.worse} worse</b>${T.comparable ? (T.sig ? " (framed in A)" : " (not established)") : ""}` : ""}`);
   const ck = costKey(), C = COSTS[ck], k = C.k;
-  ctrSel.select(".ctext").html(`row = start state · <span class="sw okb"></span><span class="sw okc"></span> success under baseline / candidate, empty = failure${nRe ? " · narrow = run again" : ""} · right: what each run paid (<b>${C.btn.toLowerCase()}</b>)`);
+  ctrSel.select(".ctext").html(`row = start state · <span class="sw okb"></span><span class="sw okc"></span> success under baseline / candidate, empty = failure${nRe ? " · narrow = run again" : ""} · right: what each run paid (<b>${C.btn.toLowerCase()}</b>${BY_METRIC[state.metric] ? "" : `, chosen because the question is success: ${WHY[ck]}`})`);
   const { w, h } = size(root.node());
   svg.attr("width", w).attr("height", h);
   const top = 52, bottom = 30, left = 34;
@@ -238,7 +238,17 @@ function render() {
     .on("mouseleave", hideTip);
 
   const focus = (s) => s === state.seed || s === state.hoverSeed;
-  const db = svg.selectAll("g.db").data(order, (r) => r.seed).join((en) => {
+  // a cost that is the same in every start state for both schedules (e.g. sync's idle share, fixed by
+  // d and h) would draw identical dumbbells: say it in one line instead
+  const valsOf = (id) => DATA.seeds.map((sd) => DATA.ep.get(id).get(sd)?.[k]).filter((v) => v !== null && v !== undefined);
+  const flat = (id) => { const v = valsOf(id); return v.length > 0 && d3.max(v) - d3.min(v) < (C.pct ? 0.03 : 0.5); };
+  // sync's idle share is set by d and h (≈ d/(d+h)); it varies only where an episode ends mid-wait
+  const syncIdle = k === "idle_frac" && [state.ref, state.cand].every((id) => ["sync", "late"].includes(DATA.schedById.get(id).strategy));
+  const constant = syncIdle || (flat(state.ref) && flat(state.cand));
+  svg.selectAll("text.dconst").data(constant ? [0] : []).join("text").attr("class", "dconst").attr("x", (dl + dr) / 2).attr("y", (top + L.bottom) / 2)
+    .attr("text-anchor", "middle").attr("font-size", 12).attr("fill", COLOR.muted)
+    .text(() => `${C.btn}: baseline ${fmt(d3.median(valsOf(state.ref)), k)}, candidate ${fmt(d3.median(valsOf(state.cand)), k)} in every start state (fixed by the schedule)`);
+  const db = svg.selectAll("g.db").data(constant ? [] : order, (r) => r.seed).join((en) => {
     const q = en.append("g").attr("class", "db").style("cursor", "pointer");
     q.append("rect").attr("class", "hit"); q.append("line").attr("class", "bar");
     q.append("circle").attr("class", "pr"); q.append("circle").attr("class", "pc");
