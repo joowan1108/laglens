@@ -200,6 +200,17 @@ def three_run_tokens(eps):
             t[f"{P}_TIES{d}"] = ties
             t[f"{P}_TIE{d}"] = len(ties)
         t[f"{P}_I0_4"], t[f"{P}_I0Q_4"] = pts(net("sync_d0_h4", "inpaint_d4_h4")), Q("sync_d0_h4", "inpaint_d4_h4")
+    # Finding 2's hypothesis: at h = 4 success rises with the number of skipped first actions (async skips d)
+    ep = eps["pusht"]
+    m = lambda sid: 100 * mean3(ep, sid)
+    for h in (4, 8):
+        t[f"SK0_{h}"] = f"{m(f'sync_d0_h{h}'):.0f}"
+        for d in (2, 4):
+            lo, hi = sorted(m(f"{c}_d{d}_h{h}") for c in ("naive", "inpaint"))
+            t[f"SK{d}_{h}"] = "–".join(dict.fromkeys((f"{lo:.0f}", f"{hi:.0f}")))
+    assert m("sync_d0_h4") < min(m(f"{c}_d2_h4") for c in ("naive", "inpaint"))
+    assert all(m(f"{c}_d2_h4") < m(f"{c}_d4_h4") for c in ("naive", "inpaint")), "h4: success rises with skipped actions"
+    assert max(m(f"{c}_d4_h8") for c in ("naive", "inpaint")) < m("sync_d0_h8"), "h8: no such rise"
     # Finding 4's counter-case: jump size vs. success of naive at d2 h4 and d4 h4 (all three runs)
     ep = eps["pusht"]
     jm = lambda sid: st.median(float(r["jump_mean"]) for x in ("", "_r1", "_r2") for r in ep[sid + x].values() if r["jump_mean"] != "")
