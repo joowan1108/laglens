@@ -238,7 +238,18 @@ function render() {
     bh.select(`.${cls}`).attr("display", (g) => (med(g, which) === null ? "none" : null)).attr("x1", (g) => x(med(g, which) ?? 0)).attr("x2", (g) => x(med(g, which) ?? 0)).attr("y1", 2).attr("y2", L.headH - 1)
       .attr("stroke", col).attr("stroke-width", 2.5);
   }
-  bh.on("click", (ev, g) => update({ brushed: new Set(g.seeds) }))
+  // a drag that starts on a band header selects start states like one started on the rows: the press is
+  // handed to the brush (at the same point, kept inside its area); a plain click still selects the band
+  bh.on("mousedown", (ev) => {
+    if (ev.button !== 0) return;
+    const ov = svg.select("g.brush .overlay").node();
+    if (!ov) return;
+    const r = ov.getBoundingClientRect();
+    const cx = Math.max(r.left + 1, Math.min(r.right - 1, ev.clientX));
+    ev.preventDefault();
+    ov.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, view: window, button: 0, buttons: 1, clientX: cx, clientY: ev.clientY, screenX: ev.screenX, screenY: ev.screenY }));
+  })
+    .on("click", (ev, g) => update({ brushed: new Set(g.seeds) }))
     .on("mousemove", (ev, g) => showTip(ev, `<b>${g.long}</b>: ${g.seeds.length} start states<br><span class="k">median ${C.name}:</span> baseline ${fmt(med(g, state.ref), k)} → candidate ${fmt(med(g, state.cand), k)} (ticks)<br><span class="k">click = select these start states (A and B recompute on them)</span>`))
     .on("mouseleave", hideTip);
 

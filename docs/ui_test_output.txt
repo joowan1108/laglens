@@ -53,6 +53,7 @@ PASS  no significance frames on a selection made in C (circular)
 PASS  C rows outside the selection are dimmed
 PASS  Esc clears seed selection
 PASS  C band header click selects its seeds
+PASS  a drag that starts on a band header (even on its name) selects start states, without selecting page text
 PASS  D play advances time
 PASS  D keyboard stepping
 PASS  D fan tooltip

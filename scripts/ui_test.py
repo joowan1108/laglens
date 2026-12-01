@@ -224,6 +224,11 @@ with sync_playwright() as p:
     pg.keyboard.press("Escape"); ok("Esc clears seed selection", S("brushed") is None)
     pg.locator("#seedtable g.band").first.click(force=True)
     ok("C band header click selects its seeds", S("brushed") is not None)
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    bb = pg.locator("#seedtable g.band").first.bounding_box(); x, y = bb["x"] + bb["width"] * 0.03, bb["y"] + bb["height"] / 2
+    pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x + 5, y + 60, steps=8); pg.mouse.move(x + 5, y + 120, steps=8); pg.mouse.up(); pg.wait_for_timeout(300)
+    ok("a drag that starts on a band header (even on its name) selects start states, without selecting page text",
+       (pg.evaluate("window.LagLens.state.brushed ? window.LagLens.state.brushed.size : 0") > 0) and pg.evaluate("String(getSelection())") == "")
     pg.keyboard.press("Escape")
     pg.wait_for_timeout(500)
 
