@@ -187,6 +187,10 @@ def three_run_tokens(eps):
         # the waiting cost per run (run 0, re-run 1, re-run 2) at h = 8
         t[f"{P}_W8_RUNS"] = [round(100 * (sum(int(r["success"]) for r in ep[f"sync_d4_h8{x}"].values()) - sum(int(r["success"]) for r in ep[f"sync_d0_h8{x}"].values())) / 30) for x in ("", "_r1", "_r2")]
         t[f"{P}_W8_R0"] = flips(ep, "sync_d0_h8", "sync_d4_h8")
+        # ranking strip at d = 4: schedules not distinguishable from the best (as the bar in A marks them)
+        at4 = sorted((f"{c}_d4_h{h}" for c in STRATS for h in HS), key=lambda x: -mean3(ep, x))
+        t[f"{P}_BEST4"] = at4[0]
+        t[f"{P}_TIE4"] = 1 + sum(Q(at4[0], x) >= 0.05 for x in at4[1:])
         t[f"{P}_I0_4"], t[f"{P}_I0Q_4"] = sgn(net("sync_d0_h4", "inpaint_d4_h4")), Q("sync_d0_h4", "inpaint_d4_h4")
     f2 = lambda v: f"{v:.3f}" if v >= 0.001 else "< 0.001"
     # --- the patterns the text states ---
@@ -199,6 +203,7 @@ def three_run_tokens(eps):
     assert C_("BELOW") and all(x.startswith("inpaint") for x in C_("BELOW")), C_("BELOW")
     assert C_("NGEI") == 6, "Catch: naive >= inpaint in every setting with latency"
     assert C_("NI_SIG") == 0, "Catch: no naive-inpaint pair framed"
+    assert P_("NI_SIG") == 1, "PushT: only naive vs. inpaint at d4 h4 is framed"
     assert P_("W2Q_11") < 0.05 and P_("W2Q_4") >= 0.05 and P_("W2Q_8") >= 0.05, "PushT: 200 ms costs sync only at h 11"
     assert P_("NI44Q") < 0.05 and P_("I0Q_4") < 0.05, "PushT h4: inpaint beats naive and sync d0"
     assert all(v < 0 for v in P_("W8_RUNS")) and P_("W8_R0")[0] < P_("W8_R0")[1], "PushT: sync d0 -> d4 h8 lower in every run"
@@ -209,6 +214,32 @@ def three_run_tokens(eps):
     t["C_BELOW_N"] = len(t["C_BELOW"])
     t["P_W8_RUNS_TXT"] = ", ".join(sgn(v) for v in t["P_W8_RUNS"])
     t["P_W8_G0"], t["P_W8_L0"] = t["P_W8_R0"]
+    return t
+
+
+def control_tokens(eps):
+    """Control experiment (PushT, data/control_sync_skip4): sync without latency that executes the same
+    part of each chunk as async at d = 4 (actions 5 ... 4+h instead of 1 ... h). Separates the chunk part
+    from waiting. Same start states, three runs, the test of view A (no correction: three planned tests)."""
+    ep, t = eps["pusht"], {}
+    # per-seed outcomes extracted from the raw logs in data/control_sync_skip4 (git-ignored, 22 MB)
+    C = json.load(open(ROOT / "docs" / "control_sync_skip4.json"))["runs"]
+    for h in HS:
+        succ = [{int(k): v for k, v in C[f"sync_d0_h{h}{x}"]["success"].items()} for x in ("", "_r1", "_r2")]
+        assert all(C[f"sync_d0_h{h}{x}"]["sync_skip"] == 4 for x in ("", "_r1", "_r2"))
+        kc = {s_: sum(r[s_] for r in succ) for s_ in ep["sync_d0_h4"]}
+        rate = 100 * sum(kc.values()) / (3 * len(kc))
+        t[f"CTRL_M_{h}"] = f"{rate:.0f}"
+        for other, tag in ((f"sync_d0_h{h}", "S"), (f"inpaint_d4_h{h}", "I"), (f"naive_d4_h{h}", "N")):
+            diffs = [kc[s_] - k3(ep, other, s_) for s_ in kc]
+            t[f"CTRL_{tag}_{h}"] = (f"+{sum(diffs)}" if sum(diffs) > 0 else f"−{-sum(diffs)}" if sum(diffs) < 0 else "±0")
+            p_ = signflip(diffs)
+            t[f"CTRL_{tag}P_{h}"] = f"{p_:.3f}" if p_ >= 0.001 else "< 0.001"
+            t[f"CTRL_{tag}PV_{h}"] = p_
+    # the sentences of Finding 2: the part of the chunk decides at h = 4, not from h = 8 on
+    assert t["CTRL_SPV_4"] < 0.05 and t["CTRL_IPV_4"] >= 0.05, "control: h4 gap of sync is the chunk part"
+    assert t["CTRL_SPV_8"] >= 0.05 and t["CTRL_SPV_11"] >= 0.05, "control: no chunk-part effect at h >= 8"
+    t["P_D0R_4"] = f"{100 * mean3(ep, 'sync_d0_h4'):.0f}"
     return t
 
 
@@ -327,6 +358,7 @@ def report_tokens():
     assert t["F5_ALL_LEFT"] == "all"
     t["H_SVG"] = h_svg(eps)
     t.update(three_run_tokens(eps))
+    t.update(control_tokens(eps))
     return t
 
 

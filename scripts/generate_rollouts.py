@@ -24,6 +24,9 @@ logging.disable(logging.WARNING)
 from lerobot.policies.diffusion.modeling_diffusion import DiffusionPolicy  # noqa: E402
 
 REPO = "lerobot/diffusion_pusht"
+# The checkpoint revision all data were generated with (2026-10-26). The hub repo was updated later;
+# a newer revision has other weights and no normalisation buffers, so the revision is pinned.
+REVISION = "84a7c23178445c6bbf7e1a884ff497017910f653"
 T_MAX = 300          # PushT episode length used by LeRobot eval (10 Hz -> 30 s)
 SEED_BASE = 1000     # env seeds are SEED_BASE + i, identical across configs (paired design)
 DDIM_STEPS = 10
@@ -39,11 +42,11 @@ def parse_cfg(cid):
 
 class Policy:
     def __init__(self):
-        self.p = DiffusionPolicy.from_pretrained(REPO).eval()
+        self.p = DiffusionPolicy.from_pretrained(REPO, revision=REVISION).eval()
         c = self.p.config
         self.H, self.n_obs = c.horizon, c.n_obs_steps  # 16, 2
         S = load_file(glob.glob(os.path.expanduser(
-            "~/.cache/huggingface/hub/models--lerobot--diffusion_pusht/snapshots/*/model.safetensors"))[0])
+            f"~/.cache/huggingface/hub/models--lerobot--diffusion_pusht/snapshots/{REVISION}/model.safetensors"))[0])
         self.im_m = S["normalize_inputs.buffer_observation_image.mean"]
         self.im_s = S["normalize_inputs.buffer_observation_image.std"]
         self.smin = S["normalize_inputs.buffer_observation_state.min"]
@@ -104,11 +107,11 @@ def add_belt(env, belt):
     space.step = step
 
 
-def run_config(pol, cid, n_seeds, belt=None):
+def run_config(pol, cid, n_seeds, belt=None, sync_skip=0):
     strat, d, h, rep = parse_cfg(cid)
     H, n_obs = pol.H, pol.n_obs
     j0 = n_obs - 1  # chunk index aligned with the observation time
-    assert j0 + (0 if strat == "sync" else d) + h <= H, f"{cid}: latency+horizon exceed chunk length"
+    assert j0 + (sync_skip if strat == "sync" else d) + h <= H, f"{cid}: latency+horizon exceed chunk length"
     assert strat == "sync" or d <= h, f"{cid}: async needs d <= h (one inference in flight at a time)"
     gen = torch.Generator().manual_seed(12345 + rep)
     envs = [gym.make("gym_pusht/PushT-v0", obs_type="pixels_agent_pos", max_episode_steps=T_MAX)
@@ -141,7 +144,9 @@ def run_config(pol, cid, n_seeds, belt=None):
             cid_i = len(chunks[i])
             # sync: the robot stood still while waiting, so execute from the obs-aligned index;
             # async: the robot kept moving, so skip the d actions whose time has already passed
-            start_j = j0 if strat == "sync" else j0 + (t_av - t_obs)
+            # (control experiment only: --sync-skip k makes sync start k actions later in the chunk,
+            # i.e. execute the same part of the chunk as async at d = k, without any latency)
+            start_j = j0 + sync_skip if strat == "sync" else j0 + (t_av - t_obs)
             for k, tau in enumerate(range(t_av, t_av + h)):
                 plan[i][tau] = (a[start_j + k].astype(float), cid_i, start_j + k)
             chunks[i].append({"id": cid_i, "t_obs": t_obs, "t_avail": t_av,
@@ -232,7 +237,7 @@ def run_config(pol, cid, n_seeds, belt=None):
     for e in envs:
         e.close()
     return {"config": cid, "strategy": strat, "latency": d, "horizon": h, "replicate": rep,
-            "belt": list(belt) if belt else None, "ddim_steps": DDIM_STEPS, "chunk_len": H, "obs_steps": n_obs, "fps": 10,
+            "belt": list(belt) if belt else None, "sync_skip": sync_skip, "ddim_steps": DDIM_STEPS, "chunk_len": H, "obs_steps": n_obs, "fps": 10,
             "episodes": episodes}
 
 
@@ -244,6 +249,8 @@ def main():
     ap.add_argument("--threads", type=int, default=12)
     ap.add_argument("--belt", type=float, nargs=2, default=None, metavar=("VX", "VY"),
                     help="moving-belt variant: belt velocity in px/s (default: static PushT)")
+    ap.add_argument("--sync-skip", type=int, default=0,
+                    help="control: sync executes actions j0+k ... of each chunk instead of j0 ... (default 0)")
     args = ap.parse_args()
     torch.set_num_threads(args.threads)
     os.makedirs(args.out, exist_ok=True)
@@ -253,7 +260,7 @@ def main():
         if os.path.exists(path):
             print("skip", cid, flush=True); continue
         t0 = time.time()
-        res = run_config(pol, cid, args.seeds, args.belt)
+        res = run_config(pol, cid, args.seeds, args.belt, args.sync_skip)
         with open(path, "w") as f:
             json.dump(res, f, separators=(",", ":"))
         sr = np.mean([e["success"] for e in res["episodes"]])

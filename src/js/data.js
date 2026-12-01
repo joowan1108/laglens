@@ -72,6 +72,12 @@ export function rerunFlips(id, seeds) {
   if (!R.length) return null;
   return d3.mean(R, (k) => S.filter((s) => DATA.ep.get(k).get(s)?.success !== A.get(s)?.success).length);
 }
+// the same, one count per re-run, as words ("10 and 11"): never a mean like 10.5 start states
+export function rerunFlipText(id, seeds) {
+  const R = reruns(id), S = seeds ? [...seeds] : DATA.seeds, A = DATA.ep.get(id);
+  if (!R.length) return null;
+  return R.map((k) => S.filter((s) => DATA.ep.get(k).get(s)?.success !== A.get(s)?.success).length).join(" and ");
+}
 // the same strategy and horizon as id, at latency d
 export function atLatency(id, d) {
   const s = DATA.schedById.get(id);

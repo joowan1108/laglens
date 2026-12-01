@@ -69,3 +69,7 @@ checkpoint is replaced by a 10-step DDIM sampler on the same noise schedule to m
 LD_LIBRARY_PATH=~/chromelibs/root/usr/lib/x86_64-linux-gnu ~/infovis-venv/bin/python scripts/ui_test.py
 ```
 starts a local server, loads the app in headless Chromium, exercises every interaction and fails on any console error.
+
+## Control experiment
+
+`scripts/generate_rollouts.py --sync-skip 4` makes sync (without latency) execute actions 5 … 4+h of each chunk, the part async executes at d = 4. The 9 PushT runs (`sync_d0_h{4,8,11}` × 3) are summarised per start state in `docs/control_sync_skip4.json` and used by `build_report.py` (Finding 2). Generation is pinned to the `lerobot/diffusion_pusht` revision all data were made with (`REVISION` in the script).

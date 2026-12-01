@@ -9,7 +9,7 @@
 // Rows are grouped by how the outcome changes from baseline to candidate, so the start states that
 // flip are listed first and the right part shows whether the flip comes with a change in cost.
 import { state, update, bus } from "../state.js";
-import { DATA, STRAT_LABEL, label, outcomes, reruns, rerunFlips, defined } from "../data.js";
+import { DATA, STRAT_LABEL, label, outcomes, reruns, rerunFlipText, defined } from "../data.js";
 import { COLOR, showTip, hideTip, size, NA_JUMP } from "../util.js";
 import { flips } from "./pairs.js";
 
@@ -98,7 +98,7 @@ function render() {
   const cnt = d3.rollup(DATA.seeds, (v) => v.length, band);
   const flipsN = DATA.seeds.filter((s) => band(s) === "gain" || band(s) === "loss");
   const solid = flipsN.filter((s) => !noisy.has(s)).length;
-  const fr = rerunFlips(state.ref), fc = rerunFlips(state.cand), f1 = (v) => (Number.isInteger(v) ? v : v.toFixed(1));
+  const fr = rerunFlipText(state.ref), fc = rerunFlipText(state.cand), f1 = (v) => v;
   // the bands are run 0 (the run replayed in D and E); the test in A uses all three runs
   const T = nRe ? flips(state.ref, state.cand, null) : null;
   d3.select("#seedNote").html(`run 0: <b>${cnt.get("gain") || 0} rescued</b>, <b>${cnt.get("loss") || 0} lost</b> of ${DATA.seeds.length} start states

@@ -13,3 +13,6 @@ data/runs_reach/
 data/pilot_belt/
 data/runs_catch/
 data/calib_catch/
+# control experiment logs (regenerate: generate_rollouts.py --sync-skip 4, see docs/control_experiment.md)
+data/control_sync_skip4/
+data/control_repro/
