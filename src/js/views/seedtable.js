@@ -322,7 +322,7 @@ function render() {
   const val = (r, which) => DATA.ep.get(which).get(r.seed)[k];
   const has = (r, which) => val(r, which) !== null && val(r, which) !== undefined;
   const vx = (r, which) => x(val(r, which) ?? 0);
-  db.select(".hit").attr("pointer-events", "none").attr("x", dl - 8).attr("y", -rh / 2).attr("width", dr - dl + 8).attr("height", rh)
+  db.select(".hit").attr("pointer-events", "all").attr("x", dl - 8).attr("y", -rh / 2).attr("width", dr - dl + 8).attr("height", rh)
     .attr("fill", (r) => (focus(r.seed) ? "#e6e6eb" : "transparent"));
   db.select(".bar").attr("display", (r) => (has(r, state.ref) && has(r, state.cand) ? null : "none")).attr("x1", (r) => vx(r, state.ref)).attr("x2", (r) => vx(r, state.cand))
     .attr("stroke", (r) => (focus(r.seed) ? COLOR.sel : "#b4b4bc")).attr("stroke-width", (r) => (focus(r.seed) ? 2 : 1.2));
@@ -336,6 +336,15 @@ function render() {
     if (state.hoverSeed !== r.seed) update({ hoverSeed: r.seed });
   }).on("mouseleave", () => { hideTip(); update({ hoverSeed: null }); })
     .on("click", (ev, r) => update({ seed: r.seed, win: null }));
+  // the rows sit above the brush, so a press on them is handed to it: dragging over rows still selects
+  db.on("mousedown.fwd", (ev) => {
+    if (ev.button !== 0) return;
+    const ov = svg.select("g.brush .overlay").node(); if (!ov) return;
+    const r_ = ov.getBoundingClientRect();
+    ev.preventDefault();
+    ov.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, view: window, button: 0, buttons: 1,
+      clientX: Math.max(r_.left + 1, Math.min(r_.right - 1, ev.clientX)), clientY: ev.clientY, screenX: ev.screenX, screenY: ev.screenY }));
+  });
 
   // selected / hovered row outline across the matrix
   const hl = [state.seed, state.hoverSeed].filter((s) => s !== null && rows.has(s));

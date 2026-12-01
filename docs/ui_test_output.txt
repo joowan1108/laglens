@@ -52,13 +52,15 @@ PASS  C groups rows by baseline→candidate change
 PASS  C marks the start states whose outcome is not the same in all runs (≈) and counts the flips that come back
 PASS  C cell click selects seed
 PASS  D opens the new start state where the two runs first part, not at t = 0
-PASS  C brush selects seeds
+PASS  C brush selects seeds (a drag over the dumbbell rows, which also show tooltips)
 PASS  A and B recompute on the selected seeds (cross-filter)
 PASS  no significance frames on a selection made in C (circular)
 PASS  C rows outside the selection are dimmed
 PASS  Esc clears seed selection
 PASS  C band header click selects its seeds
 PASS  a drag that starts on a band header (even on its name) selects start states, without selecting page text
+PASS  C's dumbbell rows show their tooltip
+PASS  B: the check-run stars of two horizons are nudged apart and share one label
 PASS  D play advances time
 PASS  D keyboard stepping
 PASS  D fan tooltip

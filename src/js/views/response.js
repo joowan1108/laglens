@@ -219,12 +219,14 @@ function render() {
   const cg = svg.select("g.marks").selectAll("g.chk").data(chk, (c) => c.hz).join((en) => {
     const q = en.append("g").attr("class", "chk").style("cursor", "help");
     q.append("line"); q.append("g").attr("class", "re"); q.append("path"); q.append("text"); return q;
-  }).attr("transform", `translate(${ckx},0)`);
+  }).attr("transform", (c, i) => `translate(${ckx + i * 12},0)`);
   cg.select("line").attr("y1", (c) => y(d3.min(c.re))).attr("y2", (c) => y(d3.max(c.re))).attr("stroke", "#77777f").attr("stroke-opacity", 0.6);
   cg.select(".re").selectAll("circle").data((c) => c.re).join("circle").attr("cy", (v) => y(v)).attr("r", 2.2).attr("fill", "#fafafb").attr("stroke", "#77777f");
   cg.select("path").attr("transform", (c) => `translate(0,${y(c.v)})`).attr("d", d3.symbol(d3.symbolStar, 70)()).attr("fill", "#55555c").attr("stroke", "#fff").attr("stroke-width", 0.6);
-  cg.select("text").attr("x", 8).attr("y", (c) => y(c.v) + 3.5).attr("font-size", 9.5).attr("font-weight", 700).attr("fill", "#55555c")
-    .attr("stroke", "#fafafb").attr("stroke-width", 3).attr("paint-order", "stroke").text((c) => (hzs.length > 1 ? `skip 4 · h${c.hz}` : "skip 4"));
+  // one label for all stars, right of the last one (each star names its h in its tooltip)
+  cg.select("text").attr("x", 8).attr("y", (c) => y(d3.mean(chk, (q) => q.v)) + 3.5).attr("font-size", 9.5).attr("font-weight", 700).attr("fill", "#55555c")
+    .attr("stroke", "#fafafb").attr("stroke-width", 3).attr("paint-order", "stroke")
+    .text((c, i) => (i === chk.length - 1 ? (chk.length > 1 ? `skip 4 (${chk.map((q) => `h${q.hz}`).join(", ")})` : "skip 4") : ""));
   cg.on("mousemove", (ev, c) => showTip(ev, `<b>check run</b> (not a schedule): sync <b>without latency</b> that skips the first 4 actions of every plan, h = ${c.hz}<br>success ${Math.round(c.abs * 100)} % (runs ${c.raw.map((q) => Math.round(q * 100)).join(", ")} %)<br><span class="k">async at d = 4 also skips 4 actions, but acts while thinking; this point skips them without any latency</span>`))
     .on("mouseleave", hideTip);
 

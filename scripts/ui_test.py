@@ -224,11 +224,11 @@ with sync_playwright() as p:
     start = pg.evaluate("""(()=>{
       const ov=document.querySelector('#seedtable .brush .overlay'); const r=ov.getBoundingClientRect();
       for (const fy of [0.3, 0.2, 0.4, 0.5, 0.6]) for (let fx=0.05; fx<0.95; fx+=0.05) { const x=r.x+r.width*fx, y0=r.y+r.height*fy, y1=y0+r.height*0.25;
-        if (document.elementFromPoint(x,y0)===ov) return [x,y0,x,y1]; }
+        const el=document.elementFromPoint(x,y0); if (el===ov || (el && el.classList.contains('hit') && el.closest('#seedtable'))) return [x,y0,x,y1]; }
       return null;})()""")
     pg.mouse.move(start[0], start[1]); pg.mouse.down(); pg.mouse.move(start[2], start[3], steps=6); pg.mouse.up()
     br = pg.evaluate("window.LagLens.state.brushed ? window.LagLens.state.brushed.size : 0")
-    ok("C brush selects seeds", br > 0)
+    ok("C brush selects seeds (a drag over the dumbbell rows, which also show tooltips)", br > 0)
     ok("A and B recompute on the selected seeds (cross-filter)", "selected in C" in pg.inner_text("#responseNote") and "selected" in pg.inner_text("#pairNote"))
     ok("no significance frames on a selection made in C (circular)", pg.evaluate(FRAMES) == 0)
     dimmed = pg.evaluate("[...document.querySelectorAll('#seedtable rect.c')].filter(r=>+r.getAttribute('opacity')<0.5).length")
@@ -243,6 +243,15 @@ with sync_playwright() as p:
        (pg.evaluate("window.LagLens.state.brushed ? window.LagLens.state.brushed.size : 0") > 0) and pg.evaluate("String(getSelection())") == "")
     pg.keyboard.press("Escape")
     pg.wait_for_timeout(500)
+    saved = pg.evaluate("[window.LagLens.state.ref, window.LagLens.state.cand, window.LagLens.state.seed]")
+    hb = pg.locator("#seedtable g.db rect.hit").nth(3).bounding_box()
+    if hb: pg.mouse.move(hb["x"] + hb["width"] * 0.5, hb["y"] + hb["height"] / 2); pg.wait_for_timeout(150)
+    ok("C's dumbbell rows show their tooltip", hb is not None and pg.is_visible("#tooltip") and "start state" in pg.inner_text("#tooltip"))
+    pg.mouse.move(5, 5)
+    pg.evaluate("window.LagLens.update({ref:'sync_d4_h8', cand:'sync_d4_h11', metric:'success_rate', brushed:null})"); pg.wait_for_timeout(250)
+    st_ = pg.evaluate("[...document.querySelectorAll('#response g.chk')].map(g=>[g.getAttribute('transform'), g.querySelector('text').textContent])")
+    ok("B: the check-run stars of two horizons are nudged apart and share one label", len(st_) == 2 and st_[0][0] != st_[1][0] and sum(1 for x in st_ if x[1]) == 1)
+    pg.evaluate(f"window.LagLens.update({{ref:'{saved[0]}', cand:'{saved[1]}', seed:{saved[2]}}})"); pg.wait_for_timeout(400)
 
     # D: player
     pg.click("#player button:has-text('▶ play')"); pg.wait_for_timeout(700); pg.click("#player button:has-text('pause')")

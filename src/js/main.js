@@ -160,6 +160,8 @@ function initGuide() {
     document.getElementById("guideNext").textContent = k === TOUR.length - 1 ? "Start exploring" : "Next ▶";
     card.style.left = card.style.top = "";
     if (!lit) return;
+    // on a scrolled page (laptop layout) the panel is brought into view before the card is placed
+    lit.scrollIntoView({ block: lit.getBoundingClientRect().height > innerHeight ? "start" : "nearest", inline: "nearest", behavior: "instant" });
     // beside the highlighted part where there is room, else below it; always inside the window
     const r = lit.getBoundingClientRect(), c = card.getBoundingClientRect(), W = innerWidth, H = innerHeight, gap = 14;
     let x = r.right + gap <= W - c.width - 8 ? r.right + gap : r.left - gap - c.width >= 8 ? r.left - gap - c.width : (W - c.width) / 2;
