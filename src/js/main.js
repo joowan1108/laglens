@@ -28,6 +28,8 @@ function keepComparable(patch, st) {
     return st.blocked && deliberate && !("blocked" in patch) ? { ...patch, blocked: null } : patch;
   }
   const ref = patch.ref ?? st.ref, cand = patch.cand ?? st.cand;
+  // a schedule is never compared with itself: choosing the other side's schedule swaps the pair
+  if (ref === cand) return "cand" in patch && !("ref" in patch) ? { ...patch, ref: st.cand, blocked: null } : { ...patch, cand: st.ref, blocked: null };
   if (comparable(ref, cand)) return { ...patch, blocked: null };
   // Not comparable (it would mix two causes): instead of refusing, the other side moves to the chosen
   // schedule's latency, keeping its own strategy and h (sync d0 if that schedule does not exist there),

@@ -282,26 +282,33 @@ function render() {
   const hdrEnd = svg.select("text.dht2").node()?.getComputedTextLength() ?? 0;
   // drawn on the dumbbells' own x axis, just above the rows: ✗ = failed, ✓ = succeeded
   const sx0 = dl, sx1 = dr;
-  const epsAll = [state.ref, state.cand].flatMap((id, ri) => DATA.seeds.map((s_) => DATA.ep.get(id).get(s_)).filter((e) => e && e[k] !== null && e[k] !== undefined).map((e) => ({ v: e[k], ok: e.success, ri })));
+  const epsAll = [state.ref, state.cand].flatMap((id, ri) => DATA.seeds.map((s_) => DATA.ep.get(id).get(s_)).filter((e) => e && e[k] !== null && e[k] !== undefined).map((e) => ({ v: e[k], ok: e.success, ri, seed: e.seed })));
   const fail = epsAll.filter((e) => !e.ok), succ = epsAll.filter((e) => e.ok);
   const showStrip = !constant && fail.length && succ.length;
   const xs = x;
   let auc = null;
-  if (showStrip) { let w_ = 0; for (const f of fail) for (const s_ of succ) w_ += f.v > s_.v ? 1 : f.v === s_.v ? 0.5 : 0; auc = w_ / (fail.length * succ.length); }
+  // common-language effect size: in how many (failed, succeeded) pairs the failed episode paid more;
+  // per schedule too, since pooling two schedules with different cost levels could create the effect
+  const cl = (F, S_) => { if (!F.length || !S_.length) return null; let w_ = 0; for (const f of F) for (const s_ of S_) w_ += f.v > s_.v ? 1 : f.v === s_.v ? 0.5 : 0; return w_ / (F.length * S_.length); };
+  const aucR = cl(fail.filter((e) => e.ri === 0), succ.filter((e) => e.ri === 0)), aucC = cl(fail.filter((e) => e.ri === 1), succ.filter((e) => e.ri === 1));
+  if (showStrip) auc = cl(fail, succ);
+  const pc = (v) => (v === null ? "–" : `${Math.round(v * 100)} %`);
   const rowsS = showStrip ? [{ t: "✗", d: fail, y: top - 30 }, { t: "✓", d: succ, y: top - 16 }] : [];
   const st_ = svg.selectAll("g.ostrip").data(rowsS, (r) => r.t).join((en) => { const g = en.append("g").attr("class", "ostrip"); g.append("text").attr("class", "ol"); g.append("line").attr("class", "om"); return g; })
     .attr("transform", (r) => `translate(0,${r.y})`);
   st_.select(".ol").attr("x", sx0 - 8).attr("y", 3.5).attr("text-anchor", "end").attr("font-size", 10).attr("font-weight", 700).attr("fill", COLOR.muted).text((r) => r.t);
-  st_.selectAll("circle").data((r) => r.d).join("circle").attr("cx", (e) => xs(e.v)).attr("r", 2.1).attr("fill", (e) => (e.ri ? COLOR.cand : COLOR.ref)).attr("fill-opacity", 0.55);
+  st_.selectAll("circle").data((r) => r.d).join("circle").attr("cx", (e) => xs(e.v)).attr("r", 2.4).attr("fill", (e) => (e.ri ? COLOR.cand : COLOR.ref)).attr("fill-opacity", 0.55)
+    .style("cursor", "pointer").on("mousemove", (ev, e) => showTip(ev, `<b>start state ${e.seed}</b> · ${e.ri ? "candidate" : "baseline"} (run 0)<br>${C.name}: ${fmt(e.v, k)} · ${e.ok ? "✓ succeeded" : "✗ failed"}<br><span class="k">click = replay it</span>`))
+    .on("mouseleave", hideTip).on("click", (ev, e) => update({ seed: e.seed, run: 0, win: null }));
   st_.select(".om").attr("x1", (r) => xs(d3.median(r.d, (e) => e.v))).attr("x2", (r) => xs(d3.median(r.d, (e) => e.v))).attr("y1", -6).attr("y2", 6).attr("stroke", COLOR.ink).attr("stroke-width", 2);
   svg.selectAll("text.oauc").data(showStrip ? [0] : []).join("text").attr("class", "oauc").attr("x", sx1).attr("y", naSide.length ? 26 : 13).attr("text-anchor", "end").attr("font-size", 9).attr("fill", COLOR.ink)
-    .text(() => `run 0, ✗ failed vs. ✓ succeeded: the failed one paid more in ${Math.round(auc * 100)} % of pairs`)
+    .text(() => `run 0, ✗ failed vs. ✓ succeeded: the failed one paid more in ${pc(aucR)} (baseline), ${pc(aucC)} (candidate) of pairs`)
     .each(function () {  // shorter wording where the header line leaves less room
       const used = (naSide.length ? svg.select("text.dht2") : svg.select("text.dht")).node();
       const room = sx1 - dl - (used ? used.getComputedTextLength() : 0) - 16;
-      for (const t of [this.textContent, `✗ failed vs. ✓ succeeded: failed paid more in ${Math.round(auc * 100)} %`, `failed paid more: ${Math.round(auc * 100)} %`]) { this.textContent = t; if (this.getComputedTextLength() <= room) break; }
+      for (const t of [this.textContent, `failed paid more: ${pc(aucR)} baseline, ${pc(aucC)} candidate`, `failed paid more: ${pc(aucR)} · ${pc(aucC)}`]) { this.textContent = t; if (this.getComputedTextLength() <= room) break; }
     })
-    .on("mousemove", (ev) => showTip(ev, `<b>does this cost go with failure?</b> Every run-0 episode of both schedules, split by outcome (dots; tick = median).<br>In <b>${Math.round(auc * 100)} %</b> of all (failed, succeeded) pairs of episodes the failed one paid more (50 % = no association). An association, not a cause.`))
+    .on("mousemove", (ev) => showTip(ev, `<b>does this cost go with failure?</b> Every run-0 episode of both schedules, split by outcome (dots; tick = median).<br>Among each schedule's own episodes, the failed one paid more in <b>${pc(aucR)}</b> (baseline) and <b>${pc(aucC)}</b> (candidate) of (failed, succeeded) pairs; both together ${pc(auc)} (50 % = no association).<br>An association, not a cause: the cost can also follow a hard start state (a failing episode runs longer and switches plans in harder positions).`))
     .on("mouseleave", hideTip);
   const db = svg.selectAll("g.db").data(constant ? [] : order, (r) => r.seed).join((en) => {
     const q = en.append("g").attr("class", "db").style("cursor", "pointer");

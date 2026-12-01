@@ -211,16 +211,23 @@ function render() {
     const sg = g.select(".seam").selectAll("g.sm").data(seam && seam.gap >= 8 ? [seam] : []).join((en) => {
       const q = en.append("g").attr("class", "sm"); q.append("line"); q.append("circle"); q.append("text"); return q;
     }).attr("opacity", (d) => 1 - d.age / (SEAM_SHOW + 2));
-    sg.select("line").attr("x1", (d) => s(d.from[0])).attr("y1", (d) => s(d.from[1])).attr("x2", (d) => s(d.to[0])).attr("y2", (d) => s(d.to[1]))
-      .attr("stroke", COLOR.seam).attr("stroke-width", 2.4).attr("stroke-linecap", "round");
-    sg.select("circle").attr("cx", (d) => s(d.from[0])).attr("cy", (d) => s(d.from[1])).attr("r", 4).attr("fill", "#fff").attr("stroke", COLOR.seam).attr("stroke-width", 1.6);
-    // the label stays on the board even when the old plan pointed off the table (the line is cut at its edge)
-    const off = (d) => [d.from, d.to].some((p) => p[0] < 0 || p[1] < 0 || p[0] > 512 || p[1] > 512);
-    const lx = (d) => Math.max(4, Math.min(side - 110, s(Math.max(0, Math.min(512, (d.from[0] + d.to[0]) / 2))) + 6));
-    const ly = (d) => Math.max(14, Math.min(side - 6, s(Math.max(0, Math.min(512, (d.from[1] + d.to[1]) / 2))) - 6));
+    // a plan that pointed off the table (Catch: up to ~950 px away) is drawn as a short stub from the new
+    // action towards it, with an open end, instead of a line across the whole board
+    const off = (d) => [d.from, d.to].some((q) => q[0] < 0 || q[1] < 0 || q[0] > 512 || q[1] > 512);
+    const end = (d) => {
+      if (!off(d)) return d.from;
+      const dx = d.from[0] - d.to[0], dy = d.from[1] - d.to[1], L = Math.hypot(dx, dy) || 1, k = Math.min(1, 70 / L);
+      return [d.to[0] + dx * k, d.to[1] + dy * k];
+    };
+    sg.select("line").attr("x1", (d) => s(end(d)[0])).attr("y1", (d) => s(end(d)[1])).attr("x2", (d) => s(d.to[0])).attr("y2", (d) => s(d.to[1]))
+      .attr("stroke", COLOR.seam).attr("stroke-width", 2.4).attr("stroke-linecap", "round").attr("stroke-dasharray", (d) => (off(d) ? "6 3" : null));
+    sg.select("circle").attr("cx", (d) => s(end(d)[0])).attr("cy", (d) => s(end(d)[1])).attr("r", (d) => (off(d) ? 0 : 4)).attr("fill", "#fff").attr("stroke", COLOR.seam).attr("stroke-width", 1.6);
+    // the label stays on the board
+    const lx = (d) => Math.max(4, Math.min(side - 110, s(Math.max(0, Math.min(512, (end(d)[0] + d.to[0]) / 2))) + 6));
+    const ly = (d) => Math.max(14, Math.min(side - 6, s(Math.max(0, Math.min(512, (end(d)[1] + d.to[1]) / 2))) - 6));
     sg.select("text").attr("x", lx).attr("y", ly)
       .attr("font-size", 10.5).attr("font-weight", 700).attr("fill", COLOR.seam).attr("stroke", "#fafafb").attr("stroke-width", 3.5).attr("paint-order", "stroke")
-      .text((d) => `jump ${d.gap.toFixed(0)} px${off(d) ? " (planned off the table)" : ""}`);
+      .text((d) => `jump ${d.gap.toFixed(0)} px${off(d) ? " → off the table" : ""}`);
 
     g.select(".agent").attr("cx", s(e.ax[t])).attr("cy", s(e.ay[t])).attr("r", s(AGENT_R))
       .attr("fill", p.col).attr("fill-opacity", st.k === "wait" ? 0.08 : 0.3).attr("stroke", p.col).attr("stroke-width", 2)

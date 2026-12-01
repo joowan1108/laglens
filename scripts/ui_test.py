@@ -282,6 +282,8 @@ with sync_playwright() as p:
        len(rk) == 9 and all(x[0].split("_")[1] == "d4" and x[2] == 3 for x in rk) and best[3] == "best" and sum(x[3] == "best" for x in rk) == 1)
     pg.locator("#pairs g.rr").nth(1).click(force=True); pg.wait_for_timeout(200)
     ok("a row of the ranking sets the candidate", S("cand") == rk[1][0] and S("ref") == "sync_d4_h4")
+    pg.evaluate("[...document.querySelectorAll('#pairs g.rr')].find(g=>d3.select(g).datum().id==='sync_d4_h4').dispatchEvent(new MouseEvent('click',{bubbles:true}))"); pg.wait_for_timeout(200)
+    ok("the baseline's own ranking row swaps the pair instead of comparing a schedule with itself", S("ref") == rk[1][0] and S("cand") == "sync_d4_h4")
     pg.evaluate("window.LagLens.update({ref:'sync_d0_h8', cand:'sync_d4_h8'})"); pg.wait_for_timeout(200)
     pg.evaluate("[...document.querySelectorAll('#pairs g.rr')].find(g=>d3.select(g).datum().id==='naive_d4_h4').dispatchEvent(new MouseEvent('click',{bubbles:true}))"); pg.wait_for_timeout(200)
     ok("a ranking row never dead-ends: with a baseline it cannot be compared with, the baseline moves to its latency", S("cand") == "naive_d4_h4" and S("ref") == "sync_d4_h8")

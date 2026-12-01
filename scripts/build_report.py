@@ -443,6 +443,12 @@ def report_tokens():
     fl, sc = [v for v, ok in E_ if not ok], [v for v, ok in E_ if ok]
     t["AUC_J44"] = round(100 * sum((f > s_) + 0.5 * (f == s_) for f in fl for s_ in sc) / (len(fl) * len(sc)))
     assert t["AUC_J44"] > 60, "failed episodes tend to have the larger jumps"
+    # per schedule (as C's strip states them): pooling two schedules with different jump levels could create it
+    for key_, D_ in (("AUC_N", Nn), ("AUC_I", Ii)):
+        f_ = [float(D_[s]["jump_mean"]) for s in D_ if D_[s]["jump_mean"] != "" and D_[s]["success"] == "0"]
+        s2 = [float(D_[s]["jump_mean"]) for s in D_ if D_[s]["jump_mean"] != "" and D_[s]["success"] == "1"]
+        t[key_] = round(100 * sum((a > b) + 0.5 * (a == b) for a in f_ for b in s2) / (len(f_) * len(s2)))
+    assert t["AUC_N"] > 60 and t["AUC_I"] > 60, "within each schedule too"
     for strat in ("naive", "inpaint"):
         rows = [r for e in ep for r in ep[e].values() if r["strategy"] == strat and r["replicate"] == "0"]
         for ok, k in (("0", "FAIL"), ("1", "SUCC")):

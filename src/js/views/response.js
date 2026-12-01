@@ -100,7 +100,7 @@ function render() {
   for (const p of pts) p.re = p.reAbs.map((v) => v - base);
   noteSel.html(state.brushed
     ? `${isS() ? "Success" : Mt.btn} on the <b>${n} start states selected in C</b>, black line = the baseline (Esc clears)${isS() ? " · nothing filled: the selection was made from the outcomes" : ""}`
-    : `Lines = the baseline's and the candidate's schedules at every latency · point = ${what}, mean of three runs on ${n} start states; small hollow = each run · ${isS() ? "orange band = plausible range of the candidate's difference to the baseline (black line), counting all pairs compared; filled = it misses the line: unlikely to be chance" : "orange band = 95 % range of the candidate's difference to the baseline (black line) · higher = pays more (not tested)"} · grey point: <i>d</i> = 0, the same for every strategy${naIds.length ? ` · <b>n/a</b> for ${naIds.map(label).join(", ")} (no jump: every chunk runs to its end)` : ""}`);
+    : `Lines = the pair's series · point = ${what}, mean of three runs; hollow = each run · orange band = plausible range of the candidate's difference to the black baseline${isS() ? " (filled = it misses the line: unlikely to be chance)" : " (costs: not tested)"} · grey point: d = 0 · click = candidate, shift-click = baseline${naIds.length ? ` · <b>n/a</b> for ${naIds.map(label).join(", ")} (no jump: every chunk runs to its end)` : ""}`);
   const { w, h } = measure();
   const m = { l: 54, r: 30, t: 10, b: 34 };  // room for absolute tick labels ("100 %") next to the axis title
   const x = d3.scaleLinear().domain([-0.45, LATENCIES[LATENCIES.length - 1] + 0.45]).range([m.l, w - m.r]);
@@ -246,7 +246,7 @@ function render() {
     .attr("height", () => Math.max(1, y(ciC.lo) - y(ciC.hi)))
     .attr("fill", COLOR.cand).attr("fill-opacity", 0.22).attr("stroke", COLOR.cand).attr("stroke-opacity", 0.6)
     .attr("pointer-events", "all").style("cursor", "help")
-    .on("mousemove", (ev) => showTip(ev, ciC ? `<b>plausible range</b> of the candidate's difference to the baseline: ${adj ? `${Math.round(adj.lo)} … ${Math.round(adj.hi)} points, counting all the pairs compared` : `${fmtMetric(state.metric, ciC.lo, true)} … ${fmtMetric(state.metric, ciC.hi, true)} (95 %, not tested)`}<br>${adj ? (adj.lo > 0 || adj.hi < 0 ? "it misses the black line: <b>unlikely to be chance</b>" : "it crosses the black line: <b>could be chance</b>") : ""}` : ""))
+    .on("mousemove", (ev) => showTip(ev, ciC ? `<b>plausible range</b> of the candidate's difference to the baseline: ${adj ? `${Math.round(adj.lo)} … ${Math.round(adj.hi)} points, counting all the pairs compared` : `${fmtMetric(state.metric, ciC.lo, true)} … ${fmtMetric(state.metric, ciC.hi, true)} (95 %; costs are not tested)`}<br>${adj ? (adj.lo > 0 || adj.hi < 0 ? "it misses the black line: <b>unlikely to be chance</b>" : "it crosses the black line: <b>could be chance</b>") : ""}` : ""))
     .on("mouseleave", hideTip);
   rg.select("line").attr("y1", 0).attr("y2", (r) => (r.k === "cand" ? y(0) - y(r.p.v) : 0))
     .attr("stroke", COLOR.cand).attr("stroke-width", 2).attr("stroke-dasharray", "3 2");

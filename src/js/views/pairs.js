@@ -56,6 +56,7 @@ export function initPairs() {
     · <b>dark frame</b> (A), <b>filled point</b> and <b>orange band</b> (B), <b>▌</b> (ranking): one test on all three runs, adjusted for all the pairs compared. A frame or a band that misses B's black line = unlikely to be chance; the band is the range of differences the data still allow.<br>
     · <b>hollow marks</b> (A ranking, B): each of the three runs, the spread chance alone produces.<br>
     · <b>≈</b> (C): this start state does not give the same outcome in all three runs, so its flip may be chance.<br>
+    · The test is paired by start state: two equal differences can differ in how sure they are, depending on how consistently the start states move together.<br>
     <span class="k">The best schedule in the ranking is picked from the same data, which if anything favours finding gaps to it.</span>`)).on("mouseleave", hideTip);
   bus.on("change.pairs", (keys) => {
     if (["task", "ref", "cand", "metric", "brushed", "dfocus", "blocked"].some((k) => keys.has(k))) render();
@@ -98,7 +99,7 @@ function render() {
   };
   d3.select("#pairControls .fritem").style("display", isSuccess() && !seeds ? null : "none");
   d3.select("#pairControls .dseg").selectAll("button").classed("on", (d) => d === state.dfocus);
-  d3.select("#pairControls .fam").attr("title", `all three runs of both schedules: exact sign-flip test on the start states (successes of the candidate minus the baseline's, 0–3 each), Benjamini–Hochberg corrected over the ${qValues().size} compared pairs (false discovery rate 5 %)`);
+  d3.select("#pairControls .fritem").on("mousemove", (ev) => showTip(ev, `<b>unlikely to be chance</b>: one test on all three runs of both schedules (exact sign-flip test on the start states), adjusted for all ${qValues().size} compared pairs (false discovery rate 5 %)`)).on("mouseleave", hideTip);
   // the current pair, in either orientation (⇄ swap shows it from the other side)
   const cur = cells.find((q) => (q.r === state.ref && q.c === state.cand) || (q.r === state.cand && q.c === state.ref));
   const flipped = cur && cur.r === state.cand;
@@ -187,7 +188,7 @@ function render() {
     });
   sel.on("mousemove", (ev, q) => {
     const Mt = METRICS[state.metric];
-    const what = q.block === "lat" ? "<span class=\"k\">what more latency costs</span><br>" : q.block === "d0" ? "<span class=\"k\">sync without latency, other h</span><br>" : "<span class=\"k\">same latency, other strategy or h</span><br>";
+    const what = q.block === "vs0" ? "<span class=\"k\">what this latency costs: against sync without latency, same h</span><br>" : "<span class=\"k\">same latency, other strategy or h</span><br>";
     if (q.na) {
       const who = [q.r, q.c].filter((id) => !defined(id, state.metric)).map(label).join(" and ");
       showTip(ev, `${what}<b>baseline</b> ${label(q.r)}<br><b>candidate</b> ${label(q.c)}<br><b>n/a</b> for ${who}: ${NA_JUMP}<br><span class="k">click = compare this pair in all views</span>`);
@@ -260,7 +261,8 @@ function ranking(x0, x1, fy, cs, bottom, d) {
     .attr("cx", (q) => x(q.v)).attr("r", 2.6).attr("fill", "#fff").attr("stroke", (q) => STRAT_COLOR[q.s]).attr("stroke-width", 1.1);
   row.select(".mn").attr("display", (r) => (has(r) ? null : "none")).attr("x1", (r) => x(r.mean ?? 0)).attr("x2", (r) => x(r.mean ?? 0)).attr("y1", -5).attr("y2", 5).attr("stroke", COLOR.ink).attr("stroke-width", 1.4);
   row.select(".r0").attr("display", (r) => (has(r) ? null : "none")).attr("transform", (r) => `translate(${x(r.runs[0] ?? 0)},0)`).attr("d", (r) => d3.symbol(STRAT_SYMBOL[r.s], 30)()).attr("fill", (r) => STRAT_COLOR[r.s]).attr("stroke", "#fff").attr("stroke-width", 0.8);
-  row.on("click", (ev, r) => { hideTip(); update({ cand: r.id }); })
+  // the baseline's own row would compare a schedule with itself: it swaps the pair instead
+  row.on("click", (ev, r) => { hideTip(); update(r.id === state.ref ? { ref: state.cand, cand: state.ref } : { cand: r.id }); })
     .on("mousemove", (ev, r) => showTip(ev, !has(r) ? `<b>${label(r.id)}</b><br><b>n/a</b>: ${NA_JUMP}` : `<b>${label(r.id)}</b><br><span class="k">${Mt.label}, ${sel ? `the ${sel.size} start states selected in C` : `all ${DATA.seeds.length} start states`}:</span><br>run 0 ${fmtMetric(state.metric, r.runs[0])}${r.runs.length > 1 ? ` · re-runs ${r.runs.slice(1).map((v) => fmtMetric(state.metric, v)).join(", ")} · mean ${fmtMetric(state.metric, r.mean)}` : ""}<br>${up && best && r.id !== best ? `<br>${(() => { const q = dBest(r), iv = sel ? null : adjustedInterval(best, r.id, null); return `${sgnInt(q.v * 100)} points vs. the best${iv ? ` (plausible range ${sgnInt(iv.lo)} … ${sgnInt(iv.hi)})` : ""}`; })()}<br>${sel ? `not tested on a selection made from the outcomes (best here: ${label(best)})` : `${tie(r) ? "<b>not distinguishable from the best</b>: the gap could be chance once all the pairs compared are counted" : "<b>worse than the best</b>, unlikely to be chance"} (best: ${label(best)})`}` : up && r.id === best ? "<br>best at this latency" : ""}<br><span class="k">${comparable(state.ref, r.id) ? "click = use as candidate" : "not compared with the current baseline: click a cell in A to change both"}</span>`))
     .on("mouseleave", hideTip);
   g.selectAll("g.rax").data([0]).join("g").attr("class", "axis rax").attr("transform", `translate(0,${bottom + 2})`)
