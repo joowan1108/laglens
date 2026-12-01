@@ -34,12 +34,7 @@ LATENCIES, HORIZONS, N_SEEDS = (0, 2, 4), (4, 8, 11), 30  # h = 11: the longest 
 GRID = [f"{s}_d{d}_h{h}" for s in ("sync", "naive", "inpaint") for d in LATENCIES for h in HORIZONS
         if s == "sync" or d > 0]
 REPS = [f"{c}_r{k}" for k in (1, 2) for c in GRID]
-# Control (PushT only): sync without latency that executes actions j0+4 ... of each chunk, the part async
-# executes at d = 4 (generate_rollouts.py --sync-skip 4, data/control_sync_skip4). Shown as strategy
-# "late" ("Sync late"), so the interface can separate the part of the chunk from waiting (Finding 2).
-CONTROL = {"pusht": (os.path.join(ROOT, "data", "control_sync_skip4"),
-                     [f"sync_d0_h{h}{x}" for h in HORIZONS for x in ("", "_r1", "_r2")])}
-late_id = lambda cfg: "late" + cfg[len("sync"):]
+
 SEED_MAX = 1000 + N_SEEDS - 1
 
 
@@ -102,22 +97,12 @@ def build(task, RAW, OUT):
     missing = [c for c in GRID + REPS if not os.path.exists(os.path.join(RAW, f"{c}.json"))]
     if missing:
         print(f"{task}: not generated yet, skipped: {missing}")
-    extra = []
-    if task in CONTROL:
-        cdir, cfgs = CONTROL[task]
-        extra = [os.path.join(cdir, f"{c}.json") for c in cfgs]
-        assert all(os.path.exists(f) for f in extra), f"control runs missing in {cdir}"
-    shown = set(GRID) | {late_id(os.path.basename(f)[:-5]) for f in extra}
     for f in glob.glob(os.path.join(OUT, "runs", "*.json")):  # drop detail files of schedules no longer shown
-        if os.path.basename(f)[:-5] not in shown:
+        if os.path.basename(f)[:-5] not in GRID:
             os.remove(f)
-    files = files + extra
     rows, schedules = [], []
     for f in files:
         R = json.load(open(f))
-        if f in extra:  # the control: same log format, renamed so it is its own strategy
-            assert R.get("sync_skip") == 4 and R["strategy"] == "sync" and R["latency"] == 0
-            R["config"], R["strategy"] = late_id(R["config"]), "late"
         j0 = R["obs_steps"] - 1
         detail = {k: R.get(k) for k in ("config", "strategy", "latency", "horizon", "ddim_steps", "chunk_len", "obs_steps", "fps", "deadline", "catch_r", "ball_r")}
         detail["task"] = task

@@ -243,7 +243,7 @@ function render() {
   const valsOf = (id) => DATA.seeds.map((sd) => DATA.ep.get(id).get(sd)?.[k]).filter((v) => v !== null && v !== undefined);
   const flat = (id) => { const v = valsOf(id); return v.length > 0 && d3.max(v) - d3.min(v) < (C.pct ? 0.03 : 0.5); };
   // sync's idle share is set by d and h (≈ d/(d+h)); it varies only where an episode ends mid-wait
-  const syncIdle = k === "idle_frac" && [state.ref, state.cand].every((id) => ["sync", "late"].includes(DATA.schedById.get(id).strategy));
+  const syncIdle = k === "idle_frac" && [state.ref, state.cand].every((id) => DATA.schedById.get(id).strategy === "sync");
   const constant = syncIdle || (flat(state.ref) && flat(state.cand));
   svg.selectAll("text.dconst").data(constant ? [0] : []).join("text").attr("class", "dconst").attr("x", (dl + dr) / 2).attr("y", (top + L.bottom) / 2)
     .attr("text-anchor", "middle").attr("font-size", 12).attr("fill", COLOR.muted)

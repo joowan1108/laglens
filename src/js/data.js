@@ -22,11 +22,9 @@ export const DATA = {
   runs: new Map(),      // schedule -> Promise(run detail)
 };
 
-// "late" is a control (PushT only): sync without latency that executes actions 5 ... of each chunk, the
-// part async executes at d = 4, so the part of the chunk can be told apart from waiting
-export const STRATEGIES = ["sync", "late", "naive", "inpaint"];
-export const STRAT_LABEL = { sync: "Sync", late: "Sync late (control: actions 5 …)", naive: "Naive async", inpaint: "Inpaint async" };
-export const STRAT_SHORT = { sync: "Sync", late: "Sync late", naive: "Naive", inpaint: "Inpaint" };
+export const STRATEGIES = ["sync", "naive", "inpaint"];
+export const STRAT_LABEL = { sync: "Sync", naive: "Naive async", inpaint: "Inpaint async" };
+export const STRAT_SHORT = { sync: "Sync", naive: "Naive", inpaint: "Inpaint" };
 export const LATENCIES = [0, 2, 4];
 export const HORIZONS = [4, 8, 11];  // same order as the Pair Overview
 
@@ -119,7 +117,6 @@ export async function loadBase(task = "pusht") {
 
 // Why a strategy × latency × horizon cell has no data.
 export function missingReason(strat, d, h) {
-  if (strat === "late") return "a control run without latency only (it executes the part of each chunk that async executes at d = 4)";
   if (strat !== "sync" && d === 0) return "identical to Sync d=0: without latency there is nothing to overlap";
   if (strat !== "sync" && d > h) return `infeasible: with d=${d} > h=${h} a new inference would have to start before the previous one returns (RTC also requires h ≥ d)`;
   return "not generated";

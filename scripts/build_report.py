@@ -235,33 +235,6 @@ def three_run_tokens(eps):
     return t
 
 
-def control_tokens(eps):
-    """Control experiment (PushT, data/control_sync_skip4): sync without latency that executes the same
-    part of each chunk as async at d = 4 (actions 5 ... 4+h instead of 1 ... h). Separates the chunk part
-    from waiting. Same start states, three runs, the test of view A (no correction: three planned tests)."""
-    ep, t = eps["pusht"], {}
-    # per-seed outcomes extracted from the raw logs in data/control_sync_skip4 (git-ignored, 22 MB)
-    C = json.load(open(ROOT / "docs" / "control_sync_skip4.json"))["runs"]
-    for h in HS:
-        succ = [{int(k): v for k, v in C[f"sync_d0_h{h}{x}"]["success"].items()} for x in ("", "_r1", "_r2")]
-        assert all(C[f"sync_d0_h{h}{x}"]["sync_skip"] == 4 for x in ("", "_r1", "_r2"))
-        kc = {s_: sum(r[s_] for r in succ) for s_ in ep["sync_d0_h4"]}
-        rate = 100 * sum(kc.values()) / (3 * len(kc))
-        t[f"CTRL_M_{h}"] = f"{rate:.0f}"
-        for other, tag in ((f"sync_d0_h{h}", "S"), (f"inpaint_d4_h{h}", "I"), (f"naive_d4_h{h}", "N")):
-            diffs = [kc[s_] - k3(ep, other, s_) for s_ in kc]
-            v = round(100 * sum(diffs) / (3 * len(diffs)))  # percentage points
-            t[f"CTRL_{tag}_{h}"] = (f"+{v}" if v > 0 else f"−{-v}" if v < 0 else "±0")
-            p_ = signflip(diffs)
-            t[f"CTRL_{tag}P_{h}"] = f"{p_:.3f}" if p_ >= 0.001 else "< 0.001"
-            t[f"CTRL_{tag}PV_{h}"] = p_
-    # the sentences of Finding 2: the part of the chunk decides at h = 4, not from h = 8 on
-    assert t["CTRL_SPV_4"] < 0.05 and t["CTRL_IPV_4"] >= 0.05, "control: h4 gap of sync is the chunk part"
-    assert t["CTRL_SPV_8"] >= 0.05 and t["CTRL_SPV_11"] >= 0.05, "control: no chunk-part effect at h >= 8"
-    t["P_D0R_4"] = f"{100 * mean3(ep, 'sync_d0_h4'):.0f}"
-    return t
-
-
 def report_tokens():
     """Every number quoted in the report's findings, computed from the data files."""
     t, eps = {}, {k: load(k) for k in TASK_CSV}
@@ -376,7 +349,6 @@ def report_tokens():
     assert t["F5_ALL_LEFT"] == "all"
     t["H_SVG"] = h_svg(eps)
     t.update(three_run_tokens(eps))
-    t.update(control_tokens(eps))
     return t
 
 

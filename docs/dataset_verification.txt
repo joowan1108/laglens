@@ -1,26 +1,26 @@
-episodes.csv: 2160 items x 23 attributes, 228 KB
-  schedule           distinct=72
-  strategy           levels=['inpaint', 'late', 'naive', 'sync']
+episodes.csv: 1890 items x 23 attributes, 201 KB
+  schedule           distinct=63
+  strategy           levels=['inpaint', 'naive', 'sync']
   latency            levels=[0, 2, 4]  (missing 0)
   horizon            levels=[4, 8, 11]  (missing 0)
   replicate          levels=[0, 1, 2]  (missing 0)
   seed               range=[1000, 1029]  distinct=30  (missing 0)
   success            levels=[0, 1]  (missing 0)
-  steps_to_success   range=[46, 300]  distinct=230  (missing 1048)
-  coverage_final     range=[0, 0.9948]  distinct=1168  (missing 0)
-  coverage_max       range=[0, 0.9948]  distinct=1022  (missing 0)
-  dist_final         levels=[]  (missing 2160)
-  ball_speed         levels=[]  (missing 2160)
-  n_inferences       range=[6, 75]  distinct=68  (missing 0)
-  n_switches         range=[0, 74]  distinct=67  (missing 0)
-  jump_mean          range=[2.86, 114.38]  distinct=1155  (missing 270)
-  jump_max           range=[6.13, 284.34]  distinct=1609  (missing 270)
-  inner_step_mean    range=[2.02, 13.98]  distinct=674  (missing 0)
-  staleness_mean     range=[1.457, 9]  distinct=369  (missing 0)
+  steps_to_success   range=[74, 300]  distinct=213  (missing 938)
+  coverage_final     range=[0, 0.9948]  distinct=1067  (missing 0)
+  coverage_max       range=[0, 0.9948]  distinct=952  (missing 0)
+  dist_final         levels=[]  (missing 1890)
+  ball_speed         levels=[]  (missing 1890)
+  n_inferences       range=[8, 75]  distinct=65  (missing 0)
+  n_switches         range=[0, 74]  distinct=66  (missing 0)
+  jump_mean          range=[2.86, 114.38]  distinct=990  (missing 180)
+  jump_max           range=[6.13, 284.34]  distinct=1441  (missing 180)
+  inner_step_mean    range=[2.9, 13.98]  distinct=634  (missing 0)
+  staleness_mean     range=[1.473, 9]  distinct=317  (missing 0)
   idle_frac          range=[0, 0.5067]  distinct=354  (missing 0)
-  jerk_mean          range=[1.92, 59.05]  distinct=864  (missing 0)
+  jerk_mean          range=[1.92, 59.05]  distinct=679  (missing 0)
   think_motion_mean  range=[0, 94.01]  distinct=1210  (missing 0)
   think_motion_max   range=[0, 255.15]  distinct=1459  (missing 0)
-  path_len           range=[688.9, 7151.2]  distinct=2087  (missing 0)
-step records: 170406   chunk records: 24412 (16 predicted 2-D actions each)   detail files: 26.0 MB
+  path_len           range=[693.9, 7151.2]  distinct=1826  (missing 0)
+step records: 151618   chunk records: 21453 (16 predicted 2-D actions each)   detail files: 22.9 MB
 REQUIREMENT >=100 items and >=6 attributes: PASS

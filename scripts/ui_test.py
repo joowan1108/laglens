@@ -48,8 +48,8 @@ def expected_frames(csv_path):
 NFR, NCMP = expected_frames(ROOT / "src" / "data" / "episodes.csv")
 import json as _json
 _SCH = [x for x in _json.load(open(ROOT / "src" / "data" / "schedules.json")) if not x["replicate"]]
-N_P = len(_SCH)  # PushT schedules, incl. the "late" control
-K4 = sum(x["latency"] == 4 or (x["latency"] == 0 and x["strategy"] in ("sync", "late")) for x in _SCH)  # A at d = 4
+N_P = len(_SCH)  # PushT schedules
+K4 = sum(x["latency"] == 4 or (x["latency"] == 0 and x["strategy"] == "sync") for x in _SCH)  # A at d = 4
 N_C = sum(1 for x in _json.load(open(ROOT / "src" / "data" / "catch" / "schedules.json")) if not x["replicate"])
 NNC = 2 * (N_P * (N_P - 1) // 2 - NCMP)
 click_label = lambda pg, cls, sid: pg.evaluate(f"[...document.querySelectorAll('#pairs text.{cls}')].find(t=>d3.select(t).datum().id==='{sid}').dispatchEvent(new MouseEvent('click',{{bubbles:true}}))")
@@ -83,7 +83,7 @@ with sync_playwright() as p:
     ok("A pair overview and B latency response are shown together", pg.is_visible("#pairs") and pg.is_visible("#response")
        and pg.locator("#pA").bounding_box()["x"] < pg.locator("#pB").bounding_box()["x"])
     npc = pg.locator("#pairs rect.pc").count()
-    ok(f"A opens at my latency d = 4, like the default pair: the schedules at d = 4 plus the d0 references (sync and the late control; {K4} × {K4})", S("dfocus") == 4 and npc == K4 * K4)
+    ok(f"A opens at my latency d = 4, like the default pair: the schedules at d = 4 plus the sync d0 references ({K4} × {K4})", S("dfocus") == 4 and npc == K4 * K4)
     ok("pair overview frames pairs whose paired difference is unlikely to be chance",
        pg.evaluate("[...document.querySelectorAll('#pairs rect.pc')].filter(r=>r.getAttribute('stroke')==='#1d1d1f').length") > 0)
     cell = pg.evaluate("""(()=>{const c=[...document.querySelectorAll('#pairs rect.pc')].map(r=>d3.select(r).datum())
@@ -134,7 +134,7 @@ with sync_playwright() as p:
     ok("a row label in A sets only the baseline, and B's values change with it", S("cand") == "naive_d4_h8" and S("ref") != "sync_d4_h8" and v_before != v_after)
     pg.locator("#pairs rect.pc").nth(cell).click(force=True)
     ok("B marks the candidate's distance to the baseline", pg.locator("#response g.rg").count() >= 1)
-    n = {sel: pg.locator(sel).count() for sel in ["#response g.pm", "#seedtable rect.c", "#seedtable g.db", "#workspace g.wp", "#pairs rect.pc", "#timeline .bars rect", "#timeline .think rect"]}
+    n = {sel: pg.locator(sel).count() for sel in ["#response g.pm", "#seedtable rect.c", "#seedtable g.db, #seedtable text.dconst", "#workspace g.wp", "#pairs rect.pc", "#timeline .bars rect", "#timeline .think rect"]}
     log.append(f"rendered marks: {n}")
     ok("all five views rendered (A matrix, B curves, C cells + dumbbells, D board, E tracks)", all(v > 0 for v in n.values()))
 
@@ -143,7 +143,7 @@ with sync_playwright() as p:
     idx_of = lambda sid: pg.evaluate(f"[...document.querySelectorAll('#response g.pm')].findIndex(g=>d3.select(g).datum().id==={sid!r})")
     target = pg.evaluate("window.LagLens.DATA.schedules.filter(s=>!s.replicate).map(s=>s.schedule).find(s=>s!==window.LagLens.state.cand && s!==window.LagLens.state.ref && s!=='sync_d4_h4' && window.LagLens.DATA.schedById.get(s).latency===4)")
     marks = pg.locator("#response g.pm")
-    # dispatched on the mark itself: with the control schedules, dodged marks at one latency can overlap
+    # dispatched on the mark itself: dodged marks at one latency can overlap
     pg.evaluate(f"[...document.querySelectorAll('#response g.pm')][{idx_of(target)}].dispatchEvent(new MouseEvent('click',{{bubbles:true}}))"); pg.wait_for_timeout(200)
     ok("B click sets candidate", S("cand") == target)
     marks.nth(idx_of("sync_d4_h4")).locator("circle.hit").click(modifiers=["Shift"], force=True)

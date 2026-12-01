@@ -8,9 +8,9 @@ export const COLOR = {
   ok: "#8e8e98", okLight: "#c9c9d0", fail: "#efeff2",
   block: "#a9adb5", goal: "#6b6b72", ink: "#1d1d1f", muted: "#6b6b72",
 };
-export const STRAT_COLOR = { sync: "#0072B2", late: "#56B4E9", naive: "#D55E00", inpaint: "#009E73" };  // late: a lighter sync blue (a sync variant)
+export const STRAT_COLOR = { sync: "#0072B2", naive: "#D55E00", inpaint: "#009E73" };
 // redundant shape encoding so that strategy identity never depends on hue alone
-export const STRAT_SYMBOL = { sync: d3.symbolCircle, late: d3.symbolTriangle, naive: d3.symbolSquare, inpaint: d3.symbolDiamond };
+export const STRAT_SYMBOL = { sync: d3.symbolCircle, naive: d3.symbolSquare, inpaint: d3.symbolDiamond };
 
 // The four questions LagLens asks, as one choice that drives both A and B. Each strategy pays for
 // latency with a different cost, so every metric after "success" is named after who pays it.

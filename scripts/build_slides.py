@@ -124,7 +124,7 @@ def tokens():
     allr = rows + rows_r
     pct = lambda k, S=sched: f"{100*S[k]['success_rate']:.0f} %" if k in S else "n/a"
     tok = {
-        "N_SEEDS": len(seeds), "N_SCHED": sum(1 for s in sched.values() if not s.get("replicate") and s["strategy"] != "late"),  # the grid; the PushT control is extra
+        "N_SEEDS": len(seeds), "N_SCHED": sum(1 for s in sched.values() if not s.get("replicate")),
         "N_EP_TASK": f"{len(rows):,}", "N_EP": f"{len(allr):,}",
         "N_ATTR": len(rows[0]), "SEED_MIN": seeds[0], "SEED_MAX": seeds[-1],
         "COV_RANGE": rng(rows, "coverage_final", "{:.2f}"), "DIST_RANGE": rng(rows_r, "dist_final", "{:.0f}"),

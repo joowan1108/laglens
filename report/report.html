@@ -47,12 +47,12 @@
 <div class="abs">
   A robot policy plans a <b>chunk</b> of 16 actions from one camera picture and executes the first <i>h</i> of them (<b>horizon</b>). The plan is ready only <i>d</i> × 100 ms after the picture (<b>latency</b>), so the robot either <b>waits</b> (sync) or keeps moving on the old plan and switches when the new one arrives (<b>async</b>: naive, or inpaint, which makes the new plan continue the old one).
   Labs choose a strategy and <i>h</i> from success rates alone. <b>LagLens</b> compares 21 such schedules on the same 30 start states, three runs each, in two tasks, and links five d3.js views from “which schedule is better at my latency, beyond chance?” down to “which chunk switch broke this episode?”.
-  We find that where the world moves, latency costs sync through <b>standing still</b>, while naive async at 400 ms shows no detectable loss; that at a short horizon in PushT a control run traces the gap to <b>which part of each plan</b> is executed; and that one run hides most of these effects.
+  We find that where the world moves, latency costs sync through <b>standing still</b>, while naive async at 400 ms shows no detectable loss; that in PushT the <b>strategy matters only at a short horizon</b>; and that one run hides most of these effects.
 </div>
 
 <h2>1 · What: Data Abstraction</h2>
-<p>We generated the data in simulation. <b>PushT</b>: push a T-block onto a goal with the pretrained <code>lerobot/diffusion_pusht</code> policy. <b>Catch the ball</b> (ours): touch a rolling ball within 8 s, with a small Diffusion Policy we trained. Schedules: strategy × <i>d</i> ∈ {0, 2, 4} × <i>h</i> ∈ {4, 8, 11} = 21, each run three times (run 0 + two re-runs with other sampling noise) from the start states 1000–1029. For PushT a control, <b>Sync late</b>, runs sync without latency on actions 5 … of each chunk (the part async executes at <i>d</i> = 4; 3 horizons × 3 runs).
-  <b>Dataset:</b> a <b>table</b> of 4,050 episodes × 23 attributes; each run-0 episode links to <b>temporal</b> tables of steps (202,070) and chunks (28,764, 16 planned 2-D actions each) in a 2-D <b>spatial</b> workspace. Keys define the item; everything else is a value.</p>
+<p>We generated the data in simulation. <b>PushT</b>: push a T-block onto a goal with the pretrained <code>lerobot/diffusion_pusht</code> policy. <b>Catch the ball</b> (ours): touch a rolling ball within 8 s, with a small Diffusion Policy we trained. Schedules: strategy × <i>d</i> ∈ {0, 2, 4} × <i>h</i> ∈ {4, 8, 11} = 21, each run three times (run 0 + two re-runs with other sampling noise) from the start states 1000–1029.
+  <b>Dataset:</b> a <b>table</b> of 3,780 episodes × 23 attributes; each run-0 episode links to <b>temporal</b> tables of steps (183,282) and chunks (25,805, 16 planned 2-D actions each) in a 2-D <b>spatial</b> workspace. Keys define the item; everything else is a value.</p>
 <table>
   <tr><th>Attribute</th><th>Type</th><th>Levels / range</th><th>Meaning</th></tr>
   <tr><td>task, strategy <span class="k">KEY</span></td><td>nominal</td><td>PushT, Catch · sync, naive, inpaint</td><td>task; how a new chunk replaces the old one</td></tr>
@@ -62,7 +62,7 @@
   <tr><td>idle_frac ↓</td><td>ratio</td><td>0.00–0.60</td><td>share of steps standing still (what sync pays)</td></tr>
   <tr><td>think_motion ↓</td><td>ratio (px)</td><td>0.0–312.4</td><td>robot motion between picture and plan (outdated plan)</td></tr>
   <tr><td>jump ↓</td><td>ratio (px)</td><td>0.3–489.8</td><td>new plan's first action vs. old plan's next one (what naive pays)</td></tr>
-  <tr><td>coverage · distance · steps · …</td><td>ratio</td><td>0.00–0.99 · 31–467 px · 46–300</td><td>outcome detail; 10 further values (path, jerk, # chunks, …)</td></tr>
+  <tr><td>coverage · distance · steps · …</td><td>ratio</td><td>0.00–0.99 · 31–467 px · 74–300</td><td>outcome detail; 10 further values (path, jerk, # chunks, …)</td></tr>
 </table>
 
 <h2>2 · Who: Personas</h2>
@@ -122,10 +122,10 @@
 <div class="cols" style="align-items:flex-start">
   <figure style="flex:0.75"><img src="fig_f5_catch.png"><figcaption><b>Figure 5.</b> D, Catch, start state 1010, t = 20: sync (black) is still 262 px from the ball and never touches it; inpaint (orange) touches it at t = 24.</figcaption></figure>
   <div style="flex:1.25">
-    <div class="find"><b class="f">Finding 2: in PushT at <i>h</i> = 4, which part of the plan is executed decides, not latency.</b>
-      At <i>d</i> = 4, <i>h</i> = 4, sync succeeds in 11 %, naive in 39 % and inpaint in 62 % (mean of three runs). With <i>h</i> ≥ 8 none of the 12 strategy pairs at equal latency is framed, and the ranking marks 7 of the 9 schedules at <i>d</i> = 4 as not distinguishable from the best (Fig. 3). Why is sync so poor at <i>h</i> = 4, even without latency (22 %)? Sync executes actions 1–4 of every plan, async at <i>d</i> = 4 actions 5–8. The control <b>Sync late</b> (in A and B), sync without latency on actions 5–8, succeeds in 53 % (+31 over normal sync, p < 0.001), not distinguishable from inpaint <i>d</i>4 <i>h</i>4 (p = 0.170); at <i>h</i> = 8 and 11 the part makes no difference (−6, −7). The first actions of a plan are the weak ones.</div>
+    <div class="find"><b class="f">Finding 2: in PushT, the strategy matters only at a short horizon.</b>
+      At <i>d</i> = 4, <i>h</i> = 4, sync succeeds in 11 %, naive in 39 % and inpaint in 62 % (mean of three runs). With <i>h</i> ≥ 8 none of the 12 strategy pairs at equal latency is framed, and the ranking marks 7 of the 9 schedules at <i>d</i> = 4 as not distinguishable from the best (Fig. 3). Even without latency, sync is poor at <i>h</i> = 4 (22 % vs. 69 % at <i>h</i> = 8).</div>
     <div class="find"><b class="f">Finding 3: one run hides most effects.</b>
-      Tested on run 0 alone, A frames 15 (PushT, incl. the control) and 16 (Catch) pairs; on all three runs 41 and 39. Yet a plain re-run flips 4–18 PushT start states, so a single flip in C is weak evidence; C marks the flips that do not repeat (≈).</div>
+      Tested on run 0 alone, A frames 14 (PushT) and 16 (Catch) pairs; on all three runs 35 and 39. Yet a plain re-run flips 4–17 PushT start states, so a single flip in C is weak evidence; C marks the flips that do not repeat (≈).</div>
   </div>
 </div>
 <div class="cols" style="align-items:flex-start">

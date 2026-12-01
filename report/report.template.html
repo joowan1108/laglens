@@ -47,11 +47,11 @@
 <div class="abs">
   A robot policy plans a <b>chunk</b> of 16 actions from one camera picture and executes the first <i>h</i> of them (<b>horizon</b>). The plan is ready only <i>d</i> × 100 ms after the picture (<b>latency</b>), so the robot either <b>waits</b> (sync) or keeps moving on the old plan and switches when the new one arrives (<b>async</b>: naive, or inpaint, which makes the new plan continue the old one).
   Labs choose a strategy and <i>h</i> from success rates alone. <b>LagLens</b> compares {{N_SCHED}} such schedules on the same {{N_SEEDS}} start states, three runs each, in two tasks, and links five d3.js views from “which schedule is better at my latency, beyond chance?” down to “which chunk switch broke this episode?”.
-  We find that where the world moves, latency costs sync through <b>standing still</b>, while naive async at 400 ms shows no detectable loss; that at a short horizon in PushT a control run traces the gap to <b>which part of each plan</b> is executed; and that one run hides most of these effects.
+  We find that where the world moves, latency costs sync through <b>standing still</b>, while naive async at 400 ms shows no detectable loss; that in PushT the <b>strategy matters only at a short horizon</b>; and that one run hides most of these effects.
 </div>
 
 <h2>1 · What: Data Abstraction</h2>
-<p>We generated the data in simulation. <b>PushT</b>: push a T-block onto a goal with the pretrained <code>lerobot/diffusion_pusht</code> policy. <b>Catch the ball</b> (ours): touch a rolling ball within 8 s, with a small Diffusion Policy we trained. Schedules: strategy × <i>d</i> ∈ {0, 2, 4} × <i>h</i> ∈ {4, 8, 11} = {{N_SCHED}}, each run three times (run 0 + two re-runs with other sampling noise) from the start states {{SEED_MIN}}–{{SEED_MAX}}. For PushT a control, <b>Sync late</b>, runs sync without latency on actions 5 … of each chunk (the part async executes at <i>d</i> = 4; 3 horizons × 3 runs).
+<p>We generated the data in simulation. <b>PushT</b>: push a T-block onto a goal with the pretrained <code>lerobot/diffusion_pusht</code> policy. <b>Catch the ball</b> (ours): touch a rolling ball within 8 s, with a small Diffusion Policy we trained. Schedules: strategy × <i>d</i> ∈ {0, 2, 4} × <i>h</i> ∈ {4, 8, 11} = {{N_SCHED}}, each run three times (run 0 + two re-runs with other sampling noise) from the start states {{SEED_MIN}}–{{SEED_MAX}}.
   <b>Dataset:</b> a <b>table</b> of {{N_EP}} episodes × {{N_ATTR}} attributes; each run-0 episode links to <b>temporal</b> tables of steps ({{N_STEPS}}) and chunks ({{N_CHUNKS}}, 16 planned 2-D actions each) in a 2-D <b>spatial</b> workspace. Keys define the item; everything else is a value.</p>
 <table>
   <tr><th>Attribute</th><th>Type</th><th>Levels / range</th><th>Meaning</th></tr>
@@ -91,7 +91,7 @@
   <img src="../image.png">
   <figcaption><b>Figure 1.</b> LagLens. All five views share one baseline/candidate pair, one start state and one selection.</figcaption>
 </figure>
-<p>Each strategy pays for latency differently: sync with <b>idle</b> time, async with <b>outdated plans</b>, naive async also with <b>jumps</b>. The header asks one question for A–C (Success · Idle · Outdated plan · Jump). Because one run of 30 start states is noisy, every difference is shown next to the spread of three runs and tested. A compares only pairs with one cause ({{C_NCMP}} of the {{C_NPAIRS}} pairs of the {{N_SCHED}} schedules: same latency, or same strategy and <i>h</i> across latencies, or against <i>d</i> = 0); the others are hatched.</p>
+<p>Each strategy pays for latency differently: sync with <b>idle</b> time, async with <b>outdated plans</b>, naive async also with <b>jumps</b>. The header asks one question for A–C (Success · Idle · Outdated plan · Jump). Because one run of 30 start states is noisy, every difference is shown next to the spread of three runs and tested. A compares only pairs with one cause ({{P_NCMP}} of the {{P_NPAIRS}} pairs of the {{N_SCHED}} schedules: same latency, or same strategy and <i>h</i> across latencies, or against <i>d</i> = 0); the others are hatched.</p>
 <table>
   <tr><th style="width:17%">View (task)</th><th style="width:55%">Idiom — why</th><th>Interaction</th></tr>
   <tr><td><b>A</b> Pair Overview (T1, T2)</td><td><b>Matrix</b> baseline × candidate, colour = difference on the same start states (purple = better); <b>frame</b> = unlikely chance. An overview of all pairs, so the pair is chosen from the data, not from a drop-down. A <b>ranking strip</b> sorts the schedules at one latency.</td><td>click a cell = that pair everywhere; latency filter</td></tr>
@@ -122,10 +122,10 @@
 <div class="cols" style="align-items:flex-start">
   <figure style="flex:0.75"><img src="fig_f5_catch.png"><figcaption><b>Figure 5.</b> D, Catch, start state 1010, t = 20: sync (black) is still {{S10_DS}} px from the ball and never touches it; inpaint (orange) touches it at t = {{S10_TI}}.</figcaption></figure>
   <div style="flex:1.25">
-    <div class="find"><b class="f">Finding 2: in PushT at <i>h</i> = 4, which part of the plan is executed decides, not latency.</b>
-      At <i>d</i> = 4, <i>h</i> = 4, sync succeeds in {{P_M_SYNC_4}} %, naive in {{P_M_NAIVE_4}} % and inpaint in {{P_M_INPAINT_4}} % (mean of three runs). With <i>h</i> ≥ 8 none of the {{P_SAME8_N}} strategy pairs at equal latency is framed, and the ranking marks {{P_TIE4}} of the 9 schedules at <i>d</i> = 4 as not distinguishable from the best (Fig. 3). Why is sync so poor at <i>h</i> = 4, even without latency ({{P_D0_4}} %)? Sync executes actions 1–4 of every plan, async at <i>d</i> = 4 actions 5–8. The control <b>Sync late</b> (in A and B), sync without latency on actions 5–8, succeeds in {{CTRL_M_4}} % ({{CTRL_S_4}} over normal sync, p {{CTRL_SP_4}}), not distinguishable from inpaint <i>d</i>4 <i>h</i>4 (p = {{CTRL_IP_4}}); at <i>h</i> = 8 and 11 the part makes no difference ({{CTRL_S_8}}, {{CTRL_S_11}}). The first actions of a plan are the weak ones.</div>
+    <div class="find"><b class="f">Finding 2: in PushT, the strategy matters only at a short horizon.</b>
+      At <i>d</i> = 4, <i>h</i> = 4, sync succeeds in {{P_M_SYNC_4}} %, naive in {{P_M_NAIVE_4}} % and inpaint in {{P_M_INPAINT_4}} % (mean of three runs). With <i>h</i> ≥ 8 none of the {{P_SAME8_N}} strategy pairs at equal latency is framed, and the ranking marks {{P_TIE4}} of the 9 schedules at <i>d</i> = 4 as not distinguishable from the best (Fig. 3). Even without latency, sync is poor at <i>h</i> = 4 ({{P_D0_4}} % vs. {{P_D0_8}} % at <i>h</i> = 8).</div>
     <div class="find"><b class="f">Finding 3: one run hides most effects.</b>
-      Tested on run 0 alone, A frames {{P_NSIG0}} (PushT, incl. the control) and {{C_NSIG0}} (Catch) pairs; on all three runs {{P_NSIG3}} and {{C_NSIG3}}. Yet a plain re-run flips {{P_RR_MIN}}–{{P_RR_MAX}} PushT start states, so a single flip in C is weak evidence; C marks the flips that do not repeat (≈).</div>
+      Tested on run 0 alone, A frames {{P_NSIG0}} (PushT) and {{C_NSIG0}} (Catch) pairs; on all three runs {{P_NSIG3}} and {{C_NSIG3}}. Yet a plain re-run flips {{P_RR_MIN}}–{{P_RR_MAX}} PushT start states, so a single flip in C is weak evidence; C marks the flips that do not repeat (≈).</div>
   </div>
 </div>
 <div class="cols" style="align-items:flex-start">

@@ -62,7 +62,7 @@ function schedules() {
   for (const s of STRATEGIES) for (const h of ORDER_H) for (const d of LATENCIES) {
     const id = `${s}_d${d}_h${h}`;
     if (!DATA.schedById.has(id)) continue;
-    if (state.dfocus !== null && d !== state.dfocus && !((s === "sync" || s === "late") && d === 0)) continue;
+    if (state.dfocus !== null && d !== state.dfocus && !(s === "sync" && d === 0)) continue;
     out.push({ id, s, h, d });
   }
   return out;
