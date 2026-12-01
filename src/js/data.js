@@ -60,6 +60,11 @@ export function whyNot(a, b) {
   return `they differ in latency d and in strategy, and neither is at d = 0: across latencies a strategy is compared with itself (what more latency costs) or with d = 0 (how far it is from having no latency)`;
 }
 // Plain re-runs of a schedule (same schedule and start states, new sampling noise): ids of its replicates.
+// id of the file that holds one run of a schedule (run 0 = the schedule itself, else its re-run)
+export function runId(id, run) {
+  const r = run ? `${id}_r${run}` : id;
+  return DATA.schedById.has(r) ? r : id;
+}
 export function reruns(id) {
   return DATA.reps.get(id) || [];
 }

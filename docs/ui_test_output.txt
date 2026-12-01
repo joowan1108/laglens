@@ -68,6 +68,9 @@ PASS  a column label in A sets only the candidate
 PASS  reset
 PASS  survives resize
 PASS  URL state restores R, C, seed, t and selection
+PASS  a re-run cell in C replays that run in D and E
+PASS  D's card shows the replayed run's outcome (naive d4 h4, seed 1017: ✗ in run 0, ✓ in re-run 1)
+PASS  D's run switch goes back to run 0
 PASS  task switch loads Catch the ball
 PASS  Catch: D draws the ball and no T
 PASS  Catch: E shows the pusher–ball distance

@@ -3,7 +3,7 @@
 // policy saw when it planned it, and the most recent jump at a chunk switch. Side cards name each run
 // and say what it is doing; hovering a card shows that run alone.
 import { state, update, bus } from "../state.js";
-import { DATA, loadRun, activeChunk, STRAT_LABEL } from "../data.js";
+import { DATA, loadRun, activeChunk, STRAT_LABEL, runId, reruns } from "../data.js";
 const BALL_R = 25; // Catch the ball: ball radius (scripts/catch_task.py)
 import { COLOR, showTip, hideTip, size, teePaths, GOAL, AGENT_R } from "../util.js";
 
@@ -25,10 +25,21 @@ export function initWorkspace() {
     .on("input", (ev) => update({ t: +ev.target.value }));
   tval = pl.append("span").attr("class", "tval");
   bus.on("change.workspace", (keys) => {
-    if (keys.has("task") || keys.has("seed") || keys.has("ref") || keys.has("cand")) load();
+    if (["task", "seed", "ref", "cand", "run"].some((k) => keys.has(k))) load();
     else if (["t", "win", "hoverChunk"].some((k) => keys.has(k))) render();
   });
   load();
+}
+
+// Every schedule was run three times from each start state; D and E replay the run chosen here (or by
+// clicking a cell in C), so a flip can be checked in every run, not only in run 0.
+function runSwitch() {
+  const n = 1 + Math.min(reruns(state.ref).length, reruns(state.cand).length);
+  const seg = d3.select("#runSeg");
+  seg.selectAll("span.rl").data([0]).join("span").attr("class", "rl").text("replay run");
+  seg.selectAll("button").data(d3.range(n)).join("button").text((d) => d)
+    .attr("title", (d) => (d ? `re-run ${d}: the same schedules from this start state, other sampling noise` : "run 0: the run C's bands and the case study use"))
+    .classed("on", (d) => d === state.run).on("click", (ev, d) => update({ run: d }));
 }
 
 export function step(dt) { update({ t: Math.max(0, Math.min(maxN - 1, state.t + dt)) }); }
@@ -73,11 +84,12 @@ function keyMoment(r, c) {
 
 async function load() {
   if (state.seed === null) return;
-  const [r, c] = await Promise.all([loadRun(state.ref), loadRun(state.cand)]);
+  const [r, c] = await Promise.all([loadRun(runId(state.ref, state.run)), loadRun(runId(state.cand, state.run))]);
   eps = { ref: r.bySeed.get(state.seed), cand: c.bySeed.get(state.seed) };
+  runSwitch();
   maxN = Math.max(eps.ref.n, eps.cand.n);
   slider.attr("max", maxN - 1);
-  d3.select("#seedLabel").text(`start state ${state.seed}`);
+  d3.select("#seedLabel").text(`start state ${state.seed} · run ${state.run}`);
   opened = keyMoment(eps.ref, eps.cand);
   if (keepUrlT || state.win) {
     keepUrlT = false;

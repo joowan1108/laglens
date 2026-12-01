@@ -303,6 +303,8 @@ def report_tokens():
     t["S17_C150"], t["S17_C160"], t["S17_C168"] = (round(100 * N["cov"][k]) for k in (150, 160, 168))
     t["S17_CEND"] = round(100 * max(N["cov"][168:]))
     t["S17_FIN_I"] = I["n"]
+    t["S17_N3"], t["S17_I3"] = k3(eps["pusht"], "naive_d4_h4", 1017), k3(eps["pusht"], "inpaint_d4_h4", 1017)
+    assert N["success"] == 0 and I["success"] == 1 and t["S17_N3"] == 2  # caption: naive fails here only in run 0
     mv = lambda e: round(next(dist((e["ax"][c["t_avail"]], e["ay"][c["t_avail"]]), (e["ax"][c["t_obs"]], e["ay"][c["t_obs"]])) for c in e["chunks"] if c["exec"] and c["exec"][0] == 160))
     t["S17_MV_N"], t["S17_MV_I"] = mv(N), mv(I)
     t["S17_TM_N"], t["S17_TM_I"] = (f"{float(ep[s][1017]['think_motion_mean']):.0f}" for s in ("naive_d4_h4", "inpaint_d4_h4"))
@@ -327,6 +329,9 @@ def report_tokens():
     S4, I4, S0 = (run("catch", s, 1010) for s in ("sync_d4_h4", "inpaint_d4_h4", "sync_d0_h4"))
     t["S10_DS"], t["S10_DI"] = round(S4["dist"][20]), round(I4["dist"][20])
     t["S10_TI"], t["S10_T0"] = I4["n"], S0["n"]
+    # the showcase episodes are run 0; the captions say how the other two runs of that start state end
+    t["S10_S3"], t["S10_I3"] = k3(cep, "sync_d4_h4", 1010), k3(cep, "inpaint_d4_h4", 1010)
+    assert S4["success"] == 0 and I4["success"] == 1 and t["S10_S3"] == 0  # caption: sync never touches it
     jm = lambda s: [float(r["jump_max"]) for r in cep[s].values()]
     t["C_NJ_MED"], t["C_NJ_MAX"], t["C_IJ_MAX"] = f"{st.median(jm('naive_d4_h4')):.0f}", f"{max(jm('naive_d4_h4')):.0f}", f"{max(jm('inpaint_d4_h4')):.0f}"
     # how many of the flips at d = 4, h = 11 come back in all three runs of both schedules (C's "solid" flips)

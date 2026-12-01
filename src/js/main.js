@@ -107,6 +107,7 @@ function applyParams() {
   const patch = {};
   for (const k of ["ref", "cand"]) if (p.has(k)) patch[k] = p.get(k);
   for (const k of ["seed", "t"]) if (p.has(k)) patch[k] = +p.get(k);
+  if (["1", "2"].includes(p.get("run"))) patch.run = +p.get("run");
   if (["2", "4"].includes(p.get("d"))) patch.dfocus = +p.get("d");
   if (p.get("d") === "all") patch.dfocus = null;
   if (METRICS[p.get("show")]) patch.metric = p.get("show");

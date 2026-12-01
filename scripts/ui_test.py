@@ -252,6 +252,19 @@ with sync_playwright() as p:
     ok("URL state restores R, C, seed, t and selection", S("ref") == "naive_d4_h4" and S("seed") == 1017 and S("t") == 160
        and pg.evaluate("window.LagLens.state.brushed.size") == 2)
 
+    # every run is replayable: a narrow (re-run) cell in C replays that run in D and E
+    # seed 1017: naive d4 h4 fails in run 0 but succeeds in re-run 1 (episodes.csv)
+    pg.evaluate("""(()=>{const el=[...document.querySelectorAll('#seedtable rect.cr')].find(r=>{const d=d3.select(r).datum(); return d.seed===1017 && d.i===0 && d.q===0}); el.dispatchEvent(new MouseEvent('click',{bubbles:true}))})()""")
+    pg.wait_for_function("window.LagLens.state.run === 1", timeout=5000); pg.wait_for_timeout(500)
+    ok("a re-run cell in C replays that run in D and E", "run 1" in pg.inner_text("#seedLabel")
+       and pg.locator("#runSeg button.on").inner_text() == "1"
+       and pg.evaluate("window.LagLens.DATA.runs.has('naive_d4_h4_r1') && window.LagLens.DATA.runs.has('inpaint_d4_h4_r1')")
+       and pg.locator("#seedtable rect.runsel").count() == 2)
+    ok("D's card shows the replayed run's outcome (naive d4 h4, seed 1017: ✗ in run 0, ✓ in re-run 1)",
+       pg.evaluate("[...document.querySelectorAll('#timeline text')].some(t=>t.textContent==='baseline ✓')"))
+    pg.click("#runSeg button:has-text('0')"); pg.wait_for_timeout(500)
+    ok("D's run switch goes back to run 0", S("run") == 0 and pg.evaluate("[...document.querySelectorAll('#timeline text')].some(t=>t.textContent==='baseline ✗')"))
+
     # task switch: Catch the ball reloads all four views with its own data (same schedules and seeds)
     pg.click("#taskSeg button:has-text('Catch the ball')")
     pg.wait_for_function("window.LagLens.state.task === 'catch' && document.querySelectorAll('#timeline svg .bars rect').length > 5", timeout=30000)

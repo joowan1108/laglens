@@ -70,7 +70,7 @@ export function initSeedTable() {
   rebuildColumns();
   render();
   bus.on("change.seedtable", (keys) => {
-    if (["task", "ref", "cand", "seed", "brushed", "hoverSeed", "metric"].some((k) => keys.has(k))) render();
+    if (["task", "ref", "cand", "seed", "run", "brushed", "hoverSeed", "metric"].some((k) => keys.has(k))) render();
   });
 }
 
@@ -115,7 +115,7 @@ function render() {
   d3.select("#seedNote").html(`run 0: <b>${cnt.get("gain") || 0} rescued</b>, <b>${cnt.get("loss") || 0} lost</b> of ${DATA.seeds.length} start states
     ${nRe ? `· <b>${solid} of these ${flipsN.length} flips</b> come back in all ${nRe + 1} runs of both schedules; <b>≈</b> marks the others · a plain re-run alone flips ${f1(fr)} (baseline) and ${f1(fc)} (candidate) · <b>all ${T.nr} runs: ${T.better} better, ${T.worse} worse</b>${T.comparable ? (T.sig ? " (framed in A)" : " (not established)") : ""}` : ""}`);
   const ck = costKey(), C = COSTS[ck], k = C.k;
-  ctrSel.select(".ctext").html(`row = start state · <span class="sw okb"></span><span class="sw okc"></span> success under baseline / candidate, empty = failure${nRe ? " · narrow = run again" : ""} · right: what each run paid (<b>${C.btn.toLowerCase()}</b>${BY_METRIC[state.metric] ? "" : `, chosen because the question is success: ${WHY[ck]}`})`);
+  ctrSel.select(".ctext").html(`row = start state · <span class="sw okb"></span><span class="sw okc"></span> success under baseline / candidate, empty = failure${nRe ? " · narrow = run again (click any cell to replay that run)" : ""} · right: what each run paid (<b>${C.btn.toLowerCase()}</b>${BY_METRIC[state.metric] ? "" : `, chosen because the question is success: ${WHY[ck]}`})`);
   const { w, h } = size(root.node());
   svg.attr("width", w).attr("height", h);
   const top = 52, bottom = 30, left = 34;
@@ -143,7 +143,7 @@ function render() {
     const e = DATA.ep.get(d.c.id).get(d.seed), o = outcomes(d.c.id, d.seed);
     showTip(ev, `<b>start state ${d.seed}</b> · ${d.c.t}: ${label(d.c.id)}<br>${e.success ? "✓ success" : "✗ failure"} · ${DATA.task === "catch" ? `final distance ${Math.round(e.dist_final)} px` : `coverage ${Math.round(e.coverage_final * 100)}%`}
       ${o.length > 1 ? `<br>this schedule succeeds from this start state in <b>${d3.sum(o)} of ${o.length} runs</b>${new Set(o).size > 1 ? " (≈ not repeatable)" : ""}` : ""}
-      <br><span class="k">this start state succeeds in ${Math.round(DATA.robust.get(d.seed) * 100)} % of all schedules</span><br><span class="k">click = replay this start state in D and E (the wide cell's run)</span>`);
+      <br><span class="k">this start state succeeds in ${Math.round(DATA.robust.get(d.seed) * 100)} % of all schedules</span><br><span class="k">click = replay ${d.q === undefined ? "run 0" : `re-run ${d.q + 1}`} of this start state in D and E</span>`);
     if (state.hoverSeed !== d.seed) update({ hoverSeed: d.seed });
   };
   svg.selectAll("rect.c").data(cellData, (d) => `${d.seed}|${d.i}`).join("rect").attr("class", "c")
@@ -152,7 +152,7 @@ function render() {
     .attr("opacity", (d) => dim(d.seed)).style("cursor", "pointer")
     .on("mousemove", tipCell)
     .on("mouseleave", () => { hideTip(); update({ hoverSeed: null }); })
-    .on("click", (ev, d) => update({ seed: d.seed, win: null }))
+    .on("click", (ev, d) => update({ seed: d.seed, run: 0, win: null }))
     .transition().duration(300).attr("y", (d) => rows.get(d.seed).y);
   svg.selectAll("rect.cr").data(reData, (d) => `${d.seed}|${d.i}|${d.q}`).join("rect").attr("class", "cr")
     .attr("x", (d) => xpos(d.i) + mw + 1 + d.q * (rw + 1)).attr("width", rw).attr("height", Math.max(1, rh - 1))
@@ -160,8 +160,13 @@ function render() {
     .attr("fill-opacity", 0.75).attr("opacity", (d) => dim(d.seed)).style("cursor", "pointer")
     .on("mousemove", tipCell)
     .on("mouseleave", () => { hideTip(); update({ hoverSeed: null }); })
-    .on("click", (ev, d) => update({ seed: d.seed, win: null }))
+    .on("click", (ev, d) => update({ seed: d.seed, run: d.q + 1, win: null }))
     .transition().duration(300).attr("y", (d) => rows.get(d.seed).y);
+  // the run replayed in D and E: its cells in the selected row get a dark outline
+  const runCells = rows.has(state.seed) ? cols.map((c, i) => ({ i, x: state.run ? xpos(i) + mw + 1 + (state.run - 1) * (rw + 1) : xpos(i), w: state.run ? rw : mw })) : [];
+  svg.selectAll("rect.runsel").data(runCells).join("rect").attr("class", "runsel").attr("pointer-events", "none")
+    .attr("x", (d) => d.x - 1).attr("width", (d) => d.w + 2).attr("y", () => rows.get(state.seed).y - 1).attr("height", rh + 1)
+    .attr("fill", "none").attr("stroke", "#1d1d1f").attr("stroke-width", 1.4);
 
   // row labels
   svg.selectAll("text.rl").data(order, (d) => d.seed).join("text").attr("class", "rl axis-title")
@@ -280,6 +285,7 @@ function render() {
     .attr("x", left - 1.5).attr("width", matW + 3).attr("height", rh + 1).attr("fill", "none")
     .attr("stroke", (d) => (d === state.seed ? COLOR.sel : "#555")).attr("stroke-width", (d) => (d === state.seed ? 1.8 : 1))
     .attr("stroke-dasharray", (d) => (d === state.seed ? null : "3 2")).attr("y", (d) => rows.get(d).y - 1).raise();
+  svg.selectAll("rect.runsel").raise();
 
 }
 

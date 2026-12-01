@@ -69,8 +69,8 @@ Checked on 2026-10-28 against the proposal slides; implementation items re-check
 | Proposal ZIP, files at the ZIP root | ✅ | `proposal_submission.zip` → `slides.pdf` |
 | Implementation: `report.pdf` (name, theme, demo link, screenshots, AI disclosure), Korean or English, ≤ 5 pages | ✅ | `scripts/build_report.py` prints `report.pdf pages = 5 (PASS <= 5)`; English |
 | `src/` and `image.png` | ✅ | `image.png` is a full-interface screenshot (3200 × 1880) |
-| Final ZIP, files at the ZIP root | ✅ | `final_submission.zip` → `report.pdf`, `image.png`, `src/…` (60 files, 9.3 MB) |
+| Final ZIP, files at the ZIP root | ✅ | `final_submission.zip` → `report.pdf`, `image.png`, `src/…` (144 files, 21.6 MB) |
 | Presentation slides in English | ✅ | `slides.pdf` is English; the final presentation can use the live demo |
 
 **Unmet items: none.**
-Notes for the student: no author name is printed (as requested). Upload limits on iCampus are not stated in the PDF; the final ZIP is about 9 MB because `src/data/runs/` holds the per-step logs the demo needs.
+Notes for the student: no author name is printed (as requested). Upload limits on iCampus are not stated in the PDF; the final ZIP is about 22 MB because `src/data/runs/` holds the per-step logs of all three runs, which the demo replays.

@@ -6,7 +6,7 @@
 // Sync shows "think" and "act" alternating (idle while thinking); async shows them overlapping.
 // Below: block–goal coverage of both runs.
 import { state, update, bus } from "../state.js";
-import { DATA, loadRun } from "../data.js";
+import { DATA, loadRun, runId } from "../data.js";
 import { COLOR, showTip, hideTip, size } from "../util.js";
 
 let root, svg, brush, brushKey = null, eps = null, x, curBot = 0, geom = null;
@@ -19,7 +19,7 @@ export function initTimeline() {
     .attr("patternUnits", "userSpaceOnUse").attr("patternTransform", "rotate(45)")
     .append("line").attr("y2", 4).attr("stroke", "#a9a9b1").attr("stroke-width", 1.2);
   bus.on("change.timeline", async (keys) => {
-    if (keys.has("task") || keys.has("seed") || keys.has("ref") || keys.has("cand")) await load();
+    if (["task", "seed", "ref", "cand", "run"].some((k) => keys.has(k))) await load();
     else if (keys.has("t")) cursor();
     else if (keys.has("win") || keys.has("hoverChunk")) render();
   });
@@ -28,7 +28,7 @@ export function initTimeline() {
 
 async function load() {
   if (state.seed === null) return;
-  const [r, c] = await Promise.all([loadRun(state.ref), loadRun(state.cand)]);
+  const [r, c] = await Promise.all([loadRun(runId(state.ref, state.run)), loadRun(runId(state.cand, state.run))]);
   eps = { ref: r.bySeed.get(state.seed), cand: c.bySeed.get(state.seed) };
   render();
 }

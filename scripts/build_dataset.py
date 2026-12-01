@@ -98,7 +98,7 @@ def build(task, RAW, OUT):
     if missing:
         print(f"{task}: not generated yet, skipped: {missing}")
     for f in glob.glob(os.path.join(OUT, "runs", "*.json")):  # drop detail files of schedules no longer shown
-        if os.path.basename(f)[:-5] not in GRID:
+        if os.path.basename(f)[:-5] not in GRID + REPS:
             os.remove(f)
     rows, schedules = [], []
     for f in files:
@@ -128,9 +128,9 @@ def build(task, RAW, OUT):
                 de.update(bx=[s["bx"] for s in S], by=[s["by"] for s in S], bth=[s["bth"] for s in S],
                           cov=[None if s["t"] == 0 else s["cov"] for s in S] + [ep["coverage_final"]])
             detail["episodes"].append(de)
-        if not detail["replicate"]:
-            with open(os.path.join(OUT, "runs", f"{R['config']}.json"), "w") as fo:
-                json.dump(detail, fo, separators=(",", ":"))
+        # every run is replayable in D and E, not only run 0, so a flip can be checked in all three runs
+        with open(os.path.join(OUT, "runs", f"{R['config']}.json"), "w") as fo:
+            json.dump(detail, fo, separators=(",", ":"))
         eps = [r for r in rows if r["schedule"] == R["config"]]
         schedules.append({"schedule": R["config"], "strategy": R["strategy"], "latency": R["latency"],
                           "horizon": R["horizon"], "replicate": R.get("replicate", 0), "n": len(eps),

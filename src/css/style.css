@@ -134,3 +134,9 @@ body { min-width: 1280px; }  /* the five views need 1280 px; narrower windows sc
 .note.key .k-mot { display: inline-block; width: 12px; height: 8px; background: #dcdce2; vertical-align: -1px; margin-right: 3px; }
 @media (max-width: 1420px) { .brand .subtitle, .tasksw .lead { display: none; } }
 .brand .logo { flex: none; }
+/* D header: which of the three runs is replayed */
+.runseg { display: inline-flex; align-items: center; gap: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-left: 6px; font-size: 11px; }
+.runseg .rl { padding: 1px 6px; color: var(--muted); border-right: 1px solid var(--line); white-space: nowrap; }
+.runseg button { border: none; border-radius: 0; padding: 1px 7px; border-right: 1px solid var(--line); font-size: 11px; }
+.runseg button:last-child { border-right: none; }
+.runseg button.on { background: #1d1d1f; color: #fff; }
