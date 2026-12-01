@@ -91,6 +91,19 @@ PASS  URL state restores R, C, seed, t and selection
 PASS  a re-run cell in C replays that run in D and E
 PASS  D's card shows the replayed run's outcome (naive d4 h4, seed 1017: ✗ in run 0, ✓ in re-run 1)
 PASS  D's run switch goes back to run 0
+PASS  odd URL value is ignored safely: seed=99999
+PASS  odd URL value is ignored safely: seed=abc
+PASS  odd URL value is ignored safely: t=-5
+PASS  odd URL value is ignored safely: win=abc
+PASS  odd URL value is ignored safely: win=200,100
+PASS  odd URL value is ignored safely: sel=99999
+PASS  odd URL value is ignored safely: ref=sync_d4_h4&cand=sync_d4_h4
+PASS  odd URL value is ignored safely: ref=sync_d4_h11_r1&cand=naive_d4_h11
+PASS  a d = 0 point in B becomes the no-latency baseline of a schedule A can show (never a d0–d0 pair)
+PASS  Space on a focused button presses it and does not start the replay
+PASS  playing a window that reaches the end stops at the episode's last step
+PASS  at 1280 px D's run switch is inside the window
+PASS  a replay file that arrives late does not overwrite the newer pair in D and E
 PASS  task switch loads Catch the ball
 PASS  Catch: D draws the ball and no T
 PASS  Catch: E shows the pusher–ball distance

@@ -5,7 +5,7 @@
 import { state, update, bus } from "../state.js";
 import { DATA, loadRun, activeChunk, STRAT_LABEL, runId, reruns } from "../data.js";
 const BALL_R = 25; // Catch the ball: ball radius (scripts/catch_task.py)
-import { COLOR, showTip, hideTip, size, teePaths, GOAL, AGENT_R, STRAT_COLOR, STRAT_GLYPH } from "../util.js";
+import { COLOR, showTip, hideTip, size, teePaths, GOAL, AGENT_R, STRAT_COLOR, STRAT_GLYPH, covPct } from "../util.js";
 
 const shortLab = (id) => { const s = DATA.schedById.get(id); return `${STRAT_LABEL[s.strategy]} d${s.latency} h${s.horizon}${s.replicate ? " re-run" : ""}`; };
 const SEAM_SHOW = 10; // steps a seam stays visible after it happened
@@ -13,6 +13,7 @@ const SEAM_SHOW = 10; // steps a seam stays visible after it happened
 let root, svg, slider, tval, playBtn, timer = null;
 let eps = { ref: null, cand: null };
 let maxN = 300;
+let loadSeq = 0;  // counts load requests; an older one that finishes late is ignored
 
 export function initWorkspace() {
   root = d3.select("#workspace");
@@ -42,13 +43,14 @@ function runSwitch() {
     .classed("on", (d) => d === state.run).on("click", (ev, d) => update({ run: d }));
 }
 
+export function stopPlay() { if (timer) togglePlay(); }
 export function step(dt) { update({ t: Math.max(0, Math.min(maxN - 1, state.t + dt)) }); }
 export function togglePlay() {
   if (timer) { timer.stop(); timer = null; playBtn.text("▶ play"); return; }
   if (state.t >= maxN - 1) update({ t: 0 });
   playBtn.text("❚❚ pause");
   timer = d3.interval(() => {
-    const hi = state.win ? state.win[1] : maxN - 1;
+    const hi = Math.min(maxN - 1, state.win ? state.win[1] : maxN - 1);
     if (state.t >= hi) { togglePlay(); return; }
     update({ t: Math.min(hi, state.t + 1) });
   }, 50); // one step per 50 ms = 2× real time (1 step = 100 ms)
@@ -84,7 +86,11 @@ function keyMoment(r, c) {
 
 async function load() {
   if (state.seed === null) return;
+  const my = ++loadSeq, want = `${DATA.task}|${state.ref}|${state.cand}|${state.run}|${state.seed}`;
   const [r, c] = await Promise.all([loadRun(runId(state.ref, state.run)), loadRun(runId(state.cand, state.run))]);
+  // a later pair, start state, run or task was chosen while these files loaded: keep the newer one
+  if (my !== loadSeq || want !== `${DATA.task}|${state.ref}|${state.cand}|${state.run}|${state.seed}`) return;
+  if (!r.bySeed.has(state.seed) || !c.bySeed.has(state.seed)) return;
   eps = { ref: r.bySeed.get(state.seed), cand: c.bySeed.get(state.seed) };
   runSwitch();
   maxN = Math.max(eps.ref.n, eps.cand.n);
@@ -161,7 +167,7 @@ function render() {
   b.select(".bg").attr("width", side).attr("height", side).attr("fill", "#fafafb").attr("stroke", "#d0d0d6").attr("rx", 4)
     // hovering the board reads out both runs at t (the dots of a plan have their own tooltips)
     .on("mousemove", (ev) => {
-      const one = (e) => { return ball ? `distance to ball ${Math.round(e.dist[Math.min(state.t, e.n)])} px` : `coverage ${Math.round((e.cov[Math.min(state.t, e.n)] ?? 0) * 100)} %`; };
+      const one = (e) => { return ball ? `distance to ball ${Math.round(e.dist[Math.min(state.t, e.n)])} px` : `coverage ${covPct(e.cov[Math.min(state.t, e.n)])}`; };
       showTip(ev, `<b>t = ${state.t}</b> · start state ${state.seed}, run ${state.run}<br><span class="k">baseline</span> ${one(eps.ref)} · <span class="k">candidate</span> ${one(eps.cand)}<br><span class="k">● = pusher, ${ball ? "◯ = ball" : "T = block, dashed T = goal"}; solid = executed plan, dashed = planned rest, dotted = where things were in the plan's picture · hover a plan's dots for each action</span>`);
     }).on("mouseleave", hideTip);
   b.select(".goal").selectAll("path.gl").data(ball ? [] : [0]).join("path").attr("class", "gl").attr("d", tee(...GOAL))
@@ -222,20 +228,38 @@ function render() {
     // a plan that pointed off the table (Catch: up to ~950 px away) is drawn as a short stub from the new
     // action towards it, with an open end, instead of a line across the whole board
     const off = (d) => [d.from, d.to].some((q) => q[0] < 0 || q[1] < 0 || q[0] > 512 || q[1] > 512);
-    const end = (d) => {
-      if (!off(d)) return d.from;
-      const dx = d.from[0] - d.to[0], dy = d.from[1] - d.to[1], L = Math.hypot(dx, dy) || 1, k = Math.min(1, 70 / L);
-      return [d.to[0] + dx * k, d.to[1] + dy * k];
+    // the part of the jump that lies on the table (Liang–Barsky clip of to → from), from the end nearer
+    // the new action; an off-table jump keeps only a 70 px dashed stub of it
+    const seg = (d) => {
+      let t0 = 0, t1 = 1;
+      const dx = d.from[0] - d.to[0], dy = d.from[1] - d.to[1];
+      for (const [pp, qq] of [[-dx, d.to[0]], [dx, 512 - d.to[0]], [-dy, d.to[1]], [dy, 512 - d.to[1]]]) {
+        if (pp === 0) { if (qq < 0) return null; continue; }
+        const r = qq / pp;
+        if (pp < 0) t0 = Math.max(t0, r); else t1 = Math.min(t1, r);
+      }
+      if (t0 > t1) return null;
+      const a = [d.to[0] + dx * t0, d.to[1] + dy * t0];
+      let bb = [d.to[0] + dx * t1, d.to[1] + dy * t1];
+      const L = Math.hypot(bb[0] - a[0], bb[1] - a[1]);
+      if (off(d) && L > 70) bb = [a[0] + (bb[0] - a[0]) * 70 / L, a[1] + (bb[1] - a[1]) * 70 / L];
+      return [a, bb];
     };
-    sg.select("line").attr("x1", (d) => s(end(d)[0])).attr("y1", (d) => s(end(d)[1])).attr("x2", (d) => s(d.to[0])).attr("y2", (d) => s(d.to[1]))
+    const end = (d) => (seg(d) ? seg(d)[1] : d.to), start = (d) => (seg(d) ? seg(d)[0] : d.to);
+    sg.select("line").attr("display", (d) => (seg(d) ? null : "none"))
+      .attr("x1", (d) => s(end(d)[0])).attr("y1", (d) => s(end(d)[1])).attr("x2", (d) => s(start(d)[0])).attr("y2", (d) => s(start(d)[1]))
       .attr("stroke", COLOR.seam).attr("stroke-width", 2.4).attr("stroke-linecap", "round").attr("stroke-dasharray", (d) => (off(d) ? "6 3" : null));
     sg.select("circle").attr("cx", (d) => s(end(d)[0])).attr("cy", (d) => s(end(d)[1])).attr("r", (d) => (off(d) ? 0 : 4)).attr("fill", "#fff").attr("stroke", COLOR.seam).attr("stroke-width", 1.6);
-    // the label stays on the board
-    const lx = (d) => Math.max(4, Math.min(side - 110, s(Math.max(0, Math.min(512, (end(d)[0] + d.to[0]) / 2))) + 6));
-    const ly = (d) => Math.max(14, Math.min(side - 6, s(Math.max(0, Math.min(512, (end(d)[1] + d.to[1]) / 2))) - 6));
-    sg.select("text").attr("x", lx).attr("y", ly)
-      .attr("font-size", 10.5).attr("font-weight", 700).attr("fill", COLOR.seam).attr("stroke", "#fafafb").attr("stroke-width", 3.5).attr("paint-order", "stroke")
-      .text((d) => `jump ${d.gap.toFixed(0)} px${off(d) ? " → off the table" : ""}`);
+    // the label stays on the board, whole (measured, then kept inside)
+    const clampB = (v) => Math.max(0, Math.min(512, v));
+    sg.select("text").attr("font-size", 10.5).attr("font-weight", 700).attr("fill", COLOR.seam).attr("stroke", "#fafafb").attr("stroke-width", 3.5).attr("paint-order", "stroke")
+      .text((d) => `jump ${d.gap.toFixed(0)} px${off(d) ? (seg(d) ? " → off the table" : " (off the table)") : ""}`)
+      .each(function (d) {
+        const wd = this.getComputedTextLength();
+        const cx_ = s(clampB((end(d)[0] + start(d)[0]) / 2)) + 6, cy_ = s(clampB((end(d)[1] + start(d)[1]) / 2)) - 6;
+        this.setAttribute("x", Math.max(4, Math.min(side - wd - 4, cx_)));
+        this.setAttribute("y", Math.max(14, Math.min(side - 6, cy_)));
+      });
 
     g.select(".agent").attr("cx", s(e.ax[t])).attr("cy", s(e.ay[t])).attr("r", s(AGENT_R))
       .attr("fill", p.col).attr("fill-opacity", st.k === "wait" ? 0.08 : 0.3).attr("stroke", p.col).attr("stroke-width", 2)
@@ -263,7 +287,7 @@ function render() {
     .html((d) => { const q = DATA.schedById.get(d.id); return `<tspan fill="${STRAT_COLOR[q.strategy]}">${STRAT_GLYPH[q.strategy]}</tspan> ${shortLab(d.id)}`; });
   cards.select(".c3").attr("x", 0).attr("y", 46).attr("font-size", 11).attr("fill", COLOR.muted).text((d) => {
     const k = Math.min(state.t, d.e.n);
-    return ball ? `distance to ball ${Math.round(d.e.dist[k])} px` : `coverage ${Math.round(d.e.cov[k] * 100)} % (need > 95 %)`;
+    return ball ? `distance to ball ${Math.round(d.e.dist[k])} px` : `coverage ${covPct(d.e.cov[k])} (need ≥ 95 %)`;
   });
   cards.select(".cs").selectAll("text").data((d) => d.st.lines.map((l) => ({ l, k: d.st.k }))).join("text")
     .attr("x", 0).attr("y", (q, i) => 62 + i * 14).attr("font-size", 11).attr("fill", (q) => (q.k === "wait" ? "#0072B2" : COLOR.muted))

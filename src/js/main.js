@@ -4,7 +4,7 @@ import { METRICS, STRAT_COLOR, STRAT_GLYPH, COLOR } from "./util.js";
 import { initResponse, resizeResponse } from "./views/response.js";
 import { initPairs, resizePairs, adjustedInterval, flips } from "./views/pairs.js";
 import { initSeedTable, resizeSeedTable, rebuildColumns } from "./views/seedtable.js";
-import { initWorkspace, resizeWorkspace, step, togglePlay } from "./views/workspace.js";
+import { initWorkspace, resizeWorkspace, step, togglePlay, stopPlay } from "./views/workspace.js";
 import { initTimeline, resizeTimeline } from "./views/timeline.js";
 
 // The replay opens on a seed that flips between baseline and candidate, in the more common direction
@@ -30,6 +30,17 @@ function keepComparable(patch, st) {
   const ref = patch.ref ?? st.ref, cand = patch.cand ?? st.cand;
   // a schedule is never compared with itself: choosing the other side's schedule swaps the pair
   if (ref === cand) return "cand" in patch && !("ref" in patch) ? { ...patch, ref: st.cand, blocked: null } : { ...patch, cand: st.ref, blocked: null };
+  // a pair with no latency on both sides has no place in A (it shows d = 2 and 4): a schedule at d = 0
+  // chosen in B becomes the no-latency baseline of a schedule with latency and the same h
+  const lat = (id) => DATA.schedById.get(id).latency;
+  const chosen0 = "cand" in patch ? patch.cand : patch.ref;
+  if ((lat(ref) === 0 && lat(cand) === 0) || (lat(chosen0) === 0 && !comparable(ref, cand))) {
+    const chosen = chosen0, h = DATA.schedById.get(chosen).horizon;
+    const fam = (id) => id.replace(/_d\d+_h\d+$/, "");
+    const tries = [st.cand, st.ref, ...[st.dfocus ?? 4, 4, 2].flatMap((d) => [`${fam(st.cand)}_d${d}_h${h}`, `${fam(st.ref)}_d${d}_h${h}`, `sync_d${d}_h${h}`])];
+    const other = tries.find((id) => id && DATA.schedById.has(id) && lat(id) > 0 && comparable(chosen, id));
+    if (other) return { ...patch, ref: chosen, cand: other, blocked: `<b>${shortName(chosen)}</b> (no latency) is now the baseline of <b>${shortName(other)}</b>, so the pair has one cause and a cell in A` };
+  }
   if (comparable(ref, cand)) return { ...patch, blocked: null };
   // Not comparable (it would mix two causes): instead of refusing, the other side moves to the chosen
   // schedule's latency, keeping its own strategy and h (sync d0 if that schedule does not exist there),
@@ -38,7 +49,7 @@ function keepComparable(patch, st) {
   const chosen = patch[which], other = which === "cand" ? st.ref : st.cand;
   const d = DATA.schedById.get(chosen).latency;
   const tries = [other.replace(/_d\d+_/, `_d${d}_`), `sync_d${d}_h${DATA.schedById.get(other).horizon}`, `sync_d0_h${DATA.schedById.get(chosen).horizon}`];
-  const moved = tries.find((id) => DATA.schedById.has(id) && id !== chosen && comparable(chosen, id));
+  const moved = tries.find((id) => DATA.schedById.has(id) && id !== chosen && comparable(chosen, id) && !(lat(chosen) === 0 && lat(id) === 0));
   if (!moved) {
     const out = { ...patch }; delete out.ref; delete out.cand;
     out.blocked = `<b>${shortName(chosen)}</b> cannot be compared with one cause here: click a cell in A`;
@@ -114,6 +125,7 @@ function initPickers() {
     if (keys.has("ref") || keys.has("cand")) { loadRun(state.ref); loadRun(state.cand); }
   });
   d3.select("#resetBtn").on("click", () => {
+    stopPlay();
     update({ ...DEFAULTS, task: state.task, seed: firstFlip(DEFAULTS.ref, DEFAULTS.cand), brushed: null });
   });
 }
@@ -187,11 +199,15 @@ function initGuide() {
 
 function initKeys() {
   window.addEventListener("keydown", (ev) => {
-    if (ev.target.tagName === "SELECT" || ev.target.tagName === "INPUT") return;
+    if (ev.key === "Escape") { update({ win: null, brushed: null }); if (!document.getElementById("guide").hidden) document.getElementById("guideClose").click(); return; }
+    // keys belong to the open guide and to fields; Space (and Enter) also to a focused button or cell
+    const tg = ev.target;
+    if (!document.getElementById("guide").hidden || ["SELECT", "INPUT", "TEXTAREA"].includes(tg.tagName)) return;
+    const control = tg.tagName === "BUTTON" || (tg.getAttribute && tg.getAttribute("tabindex") !== null);
+    if (control && (ev.key === " " || ev.key === "Enter")) return;
     if (ev.key === "ArrowRight") step(ev.shiftKey ? 10 : 1);
     else if (ev.key === "ArrowLeft") step(ev.shiftKey ? -10 : -1);
     else if (ev.key === " ") { ev.preventDefault(); togglePlay(); }
-    else if (ev.key === "Escape") { update({ win: null, brushed: null }); if (!document.getElementById("guide").hidden) document.getElementById("guideClose").click(); }
   });
 }
 
@@ -199,22 +215,37 @@ function initKeys() {
 function applyParams() {
   const p = new URLSearchParams(location.search);
   const patch = {};
-  for (const k of ["ref", "cand"]) if (p.has(k)) patch[k] = p.get(k);
-  for (const k of ["seed", "t"]) if (p.has(k)) patch[k] = +p.get(k);
+  // schedules: known, not a re-run id (re-runs are chosen with run=1/2)
+  for (const k of ["ref", "cand"]) if (p.has(k)) {
+    const id = p.get(k).replace(/_r\d+$/, "");
+    if (DATA.schedById.has(id)) patch[k] = id;
+  }
+  const seed = +p.get("seed");
+  if (p.has("seed") && DATA.seeds.includes(seed)) patch.seed = seed;
+  const t = Math.round(+p.get("t"));
+  if (p.has("t") && Number.isFinite(t)) patch.t = Math.max(0, t);
   if (["1", "2"].includes(p.get("run"))) patch.run = +p.get("run");
   if (["2", "4"].includes(p.get("d"))) patch.dfocus = +p.get("d");
   if (p.get("d") === "all") patch.dfocus = null;
   if (METRICS[p.get("show")]) patch.metric = p.get("show");
-  if (p.has("win")) patch.win = p.get("win").split(",").map(Number);
-  if (p.has("sel")) patch.brushed = new Set(p.get("sel").split(",").map(Number));
-  for (const k of ["ref", "cand"]) if (patch[k] && !DATA.schedById.has(patch[k])) delete patch[k];
+  if (p.has("win")) {
+    const w = p.get("win").split(",").map((v) => Math.round(+v)).filter(Number.isFinite).sort((a, b) => a - b);
+    if (w.length === 2 && w[1] > w[0]) patch.win = [Math.max(0, w[0]), w[1]];
+  }
+  if (p.has("sel")) {
+    const sel = p.get("sel").split(",").map(Number).filter((v) => DATA.seeds.includes(v));
+    if (sel.length) patch.brushed = new Set(sel);
+  }
   Object.assign(state, patch);
+  // a schedule is never compared with itself
+  if (state.ref === state.cand) state.cand = state.ref === DEFAULTS.cand ? DEFAULTS.ref : DEFAULTS.cand;
   // a link to a pair that is not compared opens the nearest comparable one: the candidate at the
   // baseline's latency, else at the baseline's horizon
   if (!comparable(state.ref, state.cand)) {
     const r = DATA.schedById.get(state.ref), c = DATA.schedById.get(state.cand);
-    const tries = [atLatency(state.cand, r.latency), `${c.strategy}_d${c.latency}_h${r.horizon}`, DEFAULTS.cand];
-    state.cand = tries.find((id) => DATA.schedById.has(id) && comparable(state.ref, id)) ?? state.ref;
+    const tries = [atLatency(state.cand, r.latency), `${c.strategy}_d${c.latency}_h${r.horizon}`, DEFAULTS.cand, DEFAULTS.ref];
+    state.cand = tries.find((id) => DATA.schedById.has(id) && id !== state.ref && comparable(state.ref, id)) ?? DEFAULTS.cand;
+    if (!comparable(state.ref, state.cand)) { state.ref = DEFAULTS.ref; state.cand = DEFAULTS.cand; }
   }
   // without an explicit d, A opens at the latency of the linked pair
   if (!["2", "4"].includes(p.get("d"))) state.dfocus = pairLatency(state.ref, state.cand) ?? state.dfocus;

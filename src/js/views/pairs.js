@@ -13,7 +13,7 @@
 // pairs of the task; costs are described, not tested). Click a cell = that pair; ⇄ swap turns it round.
 import { state, update, bus } from "../state.js";
 import { DATA, STRATEGIES, STRAT_SHORT, HORIZONS, LATENCIES, label, aggregate, aggregateRuns, comparable, whyNot, reruns, rerunFlipText, defined } from "../data.js";
-import { COLOR, STRAT_COLOR, STRAT_INK, STRAT_SYMBOL, STRAT_GLYPH, METRICS, fmtMetric, showTip, hideTip, size, NA_JUMP } from "../util.js";
+import { COLOR, STRAT_COLOR, STRAT_INK, STRAT_SYMBOL, STRAT_GLYPH, nStates, METRICS, fmtMetric, showTip, hideTip, size, NA_JUMP } from "../util.js";
 
 const BETTER = "#5e3c99", WORSE = "#8a8a92", MID = "#f7f7f8";
 // The colour scale is fixed per question and task, so a colour means the same difference under every
@@ -105,9 +105,13 @@ function render() {
   const flipped = cur && cur.r === state.cand;
   // the note is complete before the panel is measured, so a longer note shrinks the cells instead of covering them
   // only a pair across two latencies (d = 2 → 4) has no cell here: A shows one latency at a time
-  const away = cur ? "" : `<span class="moved">the compared pair spans two latencies (${label(state.ref)} → ${label(state.cand)}): A shows one latency at a time, B shows the pair</span> · `;
+  const lr = DATA.schedById.get(state.ref).latency, lc = DATA.schedById.get(state.cand).latency;
+  const pd = lr === lc ? lr : Math.max(lr, lc);
+  const away = cur ? "" : `<span class="moved">${lr > 0 && lc > 0 && lr !== lc
+    ? `the compared pair spans two latencies (${label(state.ref)} → ${label(state.cand)}): A shows one latency at a time, B shows the pair`
+    : `the compared pair is at d = ${pd}; A shows d = ${D}: choose d = ${pd} above to see its cell`}</span> · `;
   noteSel.html(away + (state.blocked ? `<span class="moved">${state.blocked}</span> · ` : "") + (flipped ? `<span class="moved">the pair is swapped: its cell shows ${label(state.cand)} − ${label(state.ref)}, the other way round</span> · ` : "") + (seeds
-    ? `Cell = ${isSuccess() ? "success" : Mt0.btn.toLowerCase()} difference (all three runs) on the <b>${seeds.size} start states selected in C</b> · <b>no frames</b>: the selection was made from these outcomes, so testing it again would be circular (Esc clears)`
+    ? `Cell = ${isSuccess() ? "success" : Mt0.btn.toLowerCase()} difference (all three runs) on the <b>${nStates(seeds.size)} selected in C</b> · <b>no frames</b>: the selection was made from these outcomes, so testing it again would be circular (Esc clears)`
     : `${isSuccess() ? `Cell = candidate's success minus the baseline's on the same ${DATA.seeds.length} start states, all three runs of each`
       : `Cell = how much less (purple) or more (grey) the candidate pays: <b>${Mt0.label}</b> · no frames: costs are not tested${state.metric === "jump_mean" && cells.some((q) => q.na) ? ` · <b>n/a</b>: ${NA_JUMP}` : ""}`} · <b>click a cell</b> to compare`));
   const { w, h } = size(root.node());
@@ -265,7 +269,7 @@ function ranking(x0, x1, fy, cs, bottom, d) {
   row.select(".r0").attr("display", (r) => (has(r) ? null : "none")).attr("transform", (r) => `translate(${x(r.runs[0] ?? 0)},0)`).attr("d", (r) => d3.symbol(STRAT_SYMBOL[r.s], 30)()).attr("fill", (r) => STRAT_COLOR[r.s]).attr("stroke", "#fff").attr("stroke-width", 0.8);
   // the baseline's own row would compare a schedule with itself: it swaps the pair instead
   row.on("click", (ev, r) => { hideTip(); update(r.id === state.ref ? { ref: state.cand, cand: state.ref } : { cand: r.id }); })
-    .on("mousemove", (ev, r) => showTip(ev, !has(r) ? `<b>${label(r.id)}</b><br><b>n/a</b>: ${NA_JUMP}` : `<b>${label(r.id)}</b><br><span class="k">${Mt.label}, ${sel ? `the ${sel.size} start states selected in C` : `all ${DATA.seeds.length} start states`}:</span><br>run 0 ${fmtMetric(state.metric, r.runs[0])}${r.runs.length > 1 ? ` · re-runs ${r.runs.slice(1).map((v) => fmtMetric(state.metric, v)).join(", ")} · mean ${fmtMetric(state.metric, r.mean)}` : ""}<br>${up && best && r.id !== best ? `<br>${(() => { const q = dBest(r), iv = sel ? null : adjustedInterval(best, r.id, null); return `${sgnInt(q.v * 100)} points vs. the best${iv ? ` (plausible range ${sgnInt(iv.lo)} … ${sgnInt(iv.hi)})` : ""}`; })()}<br>${sel ? `not tested on a selection made from the outcomes (best here: ${label(best)})` : `${tie(r) ? "<b>not distinguishable from the best</b>: the gap could be chance once all the pairs compared are counted" : "<b>worse than the best</b>, unlikely to be chance"} (best: ${label(best)})`}` : up && r.id === best ? "<br>best at this latency" : ""}<br><span class="k">${comparable(state.ref, r.id) ? "click = use as candidate" : "not compared with the current baseline: click a cell in A to change both"}</span>`))
+    .on("mousemove", (ev, r) => showTip(ev, !has(r) ? `<b>${label(r.id)}</b><br><b>n/a</b>: ${NA_JUMP}` : `<b>${label(r.id)}</b><br><span class="k">${Mt.label}, ${sel ? `the ${nStates(sel.size)} selected in C` : `all ${DATA.seeds.length} start states`}:</span><br>run 0 ${fmtMetric(state.metric, r.runs[0])}${r.runs.length > 1 ? ` · re-runs ${r.runs.slice(1).map((v) => fmtMetric(state.metric, v)).join(", ")} · mean ${fmtMetric(state.metric, r.mean)}` : ""}<br>${up && best && r.id !== best ? `<br>${(() => { const q = dBest(r), iv = sel ? null : adjustedInterval(best, r.id, null); return `${sgnInt(q.v * 100)} points vs. the best${iv ? ` (plausible range ${sgnInt(iv.lo)} … ${sgnInt(iv.hi)})` : ""}`; })()}<br>${sel ? `not tested on a selection made from the outcomes (best here: ${label(best)})` : `${tie(r) ? "<b>not distinguishable from the best</b>: the gap could be chance once all the pairs compared are counted" : "<b>worse than the best</b>, unlikely to be chance"} (best: ${label(best)})`}` : up && r.id === best ? "<br>best at this latency" : ""}<br><span class="k">${r.id === state.ref ? "click = swap the pair (this is the baseline)" : comparable(state.ref, r.id) ? "click = use as candidate" : "click = use as candidate; the baseline moves to its latency"}</span>`))
     .on("mouseleave", hideTip);
   g.selectAll("g.rax").data([0]).join("g").attr("class", "axis rax").attr("transform", `translate(0,${bottom + 2})`)
     .call(d3.axisBottom(x).tickValues(up ? [0, 0.5, 1] : x.ticks(ax1 - ax0 >= 90 ? 3 : 2)).tickSize(3).tickFormat((v) => (Mt.pct ? `${Math.round(v * 100)}%` : `${v}`)))

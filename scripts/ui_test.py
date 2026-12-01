@@ -336,6 +336,43 @@ with sync_playwright() as p:
     pg.click("#runSeg button:has-text('0')"); pg.wait_for_timeout(500)
     ok("D's run switch goes back to run 0", S("run") == 0 and pg.evaluate("[...document.querySelectorAll('#timeline text')].some(t=>t.textContent.startsWith('baseline ✗'))"))
 
+    # regressions from the bug hunt
+    errs_before = len(console_errs) if "console_errs" in dir() else 0
+    for q in ["seed=99999", "seed=abc", "t=-5", "win=abc", "win=200,100", "sel=99999", "ref=sync_d4_h4&cand=sync_d4_h4", "ref=sync_d4_h11_r1&cand=naive_d4_h11"]:
+        pe = []
+        pg.on("pageerror", lambda e: pe.append(str(e)))
+        pg.goto(f"http://127.0.0.1:{port}/index.html?noguide&{q}")
+        pg.wait_for_function("window.LagLens && document.querySelectorAll('#timeline svg .bars rect').length > 5", timeout=30000); pg.wait_for_timeout(300)
+        okq = not pe and S("ref") != S("cand") and "_r" not in S("ref") and "n/a for the baseline" not in pg.inner_text("#responseNote")
+        ok(f"odd URL value is ignored safely: {q}", okq)
+    pg.goto(f"http://127.0.0.1:{port}/index.html?noguide&ref=sync_d4_h4&cand=sync_d4_h8")
+    pg.wait_for_function("window.LagLens && document.querySelectorAll('#timeline svg .bars rect').length > 5", timeout=30000); pg.wait_for_timeout(300)
+    pg.evaluate("[...document.querySelectorAll('#response g.pm')].find(g=>d3.select(g).datum().id==='sync_d0_h8').dispatchEvent(new MouseEvent('click',{bubbles:true}))"); pg.wait_for_timeout(250)
+    ok("a d = 0 point in B becomes the no-latency baseline of a schedule A can show (never a d0–d0 pair)", S("ref") == "sync_d0_h8" and "_d0_" not in S("cand") and pg.locator("#pairs rect.cur").count() == 1)
+    pg.locator("#pairControls button.swap").focus(); r0 = S("ref"); pg.keyboard.press(" "); pg.wait_for_timeout(250)
+    ok("Space on a focused button presses it and does not start the replay", S("ref") != r0 and pg.locator("#player button:has-text('pause')").count() == 0)
+    pg.evaluate("window.LagLens.update({win:[200, 299]})"); pg.wait_for_timeout(200)
+    pg.click("#player button:has-text('▶ play')"); pg.wait_for_timeout(3000)
+    ok("playing a window that reaches the end stops at the episode's last step", S("t") <= pg.evaluate("+document.querySelector('#player input').max"))
+    if pg.locator("#player button:has-text('pause')").count(): pg.click("#player button:has-text('pause')")
+    pg.keyboard.press("Escape")
+    pg.set_viewport_size({"width": 1280, "height": 720}); pg.wait_for_timeout(500)
+    ok("at 1280 px D's run switch is inside the window", pg.evaluate("document.querySelector('#runSeg').getBoundingClientRect().right <= innerWidth"))
+    pg.set_viewport_size({"width": 1600, "height": 940}); pg.wait_for_timeout(400)
+    # a slow replay file must not overwrite a pair chosen after it was requested
+    import time as _t
+    def _slow(route):
+        _t.sleep(1.2); route.continue_()
+    pg.route("**/runs/naive_d4_h11.json", _slow)
+    pg.evaluate("window.LagLens.update({ref:'sync_d4_h11', cand:'naive_d4_h11'})"); pg.wait_for_timeout(60)
+    pg.evaluate("window.LagLens.update({ref:'sync_d4_h4', cand:'inpaint_d4_h4'})"); pg.wait_for_timeout(2500)
+    n_ok = pg.evaluate("""(async()=>{const L=window.LagLens, s=L.state.seed; const [a,b]=await Promise.all([L.DATA.runs.get('sync_d4_h4'), L.DATA.runs.get('inpaint_d4_h4')]);
+      return Math.max(a.bySeed.get(s).n, b.bySeed.get(s).n) - 1 === +document.querySelector('#player input').max;})()""")
+    ok("a replay file that arrives late does not overwrite the newer pair in D and E", n_ok)
+    pg.unroute("**/runs/naive_d4_h11.json")
+    pg.goto(f"http://127.0.0.1:{port}/index.html?noguide&ref=naive_d4_h4&cand=inpaint_d4_h4&seed=1017&t=160&sel=1000,1001")
+    pg.wait_for_function("window.LagLens && document.querySelectorAll('#timeline svg .bars rect').length > 5", timeout=30000); pg.wait_for_timeout(300)
+
     # task switch: Catch the ball reloads all four views with its own data (same schedules and seeds)
     pg.click("#taskSeg button:has-text('Catch the ball')")
     pg.wait_for_function("window.LagLens.state.task === 'catch' && document.querySelectorAll('#timeline svg .bars rect').length > 5", timeout=30000)

@@ -10,7 +10,7 @@
 // flip are listed first and the right part shows whether the flip comes with a change in cost.
 import { state, update, bus } from "../state.js";
 import { DATA, STRAT_LABEL, label, outcomes, reruns, rerunFlipText, defined } from "../data.js";
-import { COLOR, showTip, hideTip, size, NA_JUMP } from "../util.js";
+import { COLOR, showTip, hideTip, size, NA_JUMP, nStates } from "../util.js";
 import { flips } from "./pairs.js";
 
 let root, svg, ctrSel, brush, brushKey = null;
@@ -118,7 +118,7 @@ function render() {
   const fr = rerunFlipText(state.ref), fc = rerunFlipText(state.cand), f1 = (v) => v;
   // the bands are run 0 (the run replayed in D and E); the test in A uses all three runs
   const T = nRe ? flips(state.ref, state.cand, null) : null;
-  const selNote = state.brushed ? ` · <b>${state.brushed.size} start states selected</b> (the counts are over all ${DATA.seeds.length}; the others are dimmed; Esc clears)` : "";
+  const selNote = state.brushed ? ` · <b>${nStates(state.brushed.size)} selected</b> (the counts are over all ${DATA.seeds.length}; the others are dimmed; Esc clears)` : "";
   d3.select("#seedNote").html(`run 0: <b>${cnt.get("gain") || 0} rescued</b>, <b>${cnt.get("loss") || 0} lost</b> of ${DATA.seeds.length} start states
     ${nRe ? `· <b>${solid} of these ${flipsN.length} flips</b> come back in all ${nRe + 1} runs of both schedules; <b>≈</b> marks the others · a plain re-run alone flips ${f1(fr)} (baseline) and ${f1(fc)} (candidate) · <b>all ${T.nr} runs: ${T.better} better, ${T.worse} worse</b>${T.comparable ? (T.sig ? " (framed in A)" : " (not established)") : ""}` : ""}${selNote}`);
   const ck = costKey(), C = COSTS[ck], k = C.k;
@@ -193,7 +193,7 @@ function render() {
     .transition().duration(300).attr("y", (d) => d.y - 1);
 
   // ---- paired shift (dumbbells) ---------------------------------------------------------------
-  const dl = matR + 26, dr = w - 10;
+  const dl = matR + 26, dr = w - 24;  // room for the last tick label ("60%")
   const [, hi] = domain(k);
   const x = C.pct
     ? d3.scaleLinear().domain([0, Math.max(0.1, Math.ceil(hi * 10) / 10)]).range([dl, dr])

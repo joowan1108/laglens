@@ -7,9 +7,10 @@
 // Below: block–goal coverage of both runs.
 import { state, update, bus } from "../state.js";
 import { DATA, loadRun, runId } from "../data.js";
-import { COLOR, showTip, hideTip, size, STRAT_COLOR, STRAT_GLYPH } from "../util.js";
+import { COLOR, showTip, hideTip, size, STRAT_COLOR, STRAT_GLYPH, covPct } from "../util.js";
 
 let root, svg, brush, brushKey = null, eps = null, x, curBot = 0, geom = null;
+let loadSeq = 0;  // an older load that finishes late is ignored
 
 export function initTimeline() {
   root = d3.select("#timeline");
@@ -28,7 +29,10 @@ export function initTimeline() {
 
 async function load() {
   if (state.seed === null) return;
+  const my = ++loadSeq, want = `${DATA.task}|${state.ref}|${state.cand}|${state.run}|${state.seed}`;
   const [r, c] = await Promise.all([loadRun(runId(state.ref, state.run)), loadRun(runId(state.cand, state.run))]);
+  if (my !== loadSeq || want !== `${DATA.task}|${state.ref}|${state.cand}|${state.run}|${state.seed}`) return;  // superseded
+  if (!r.bySeed.has(state.seed) || !c.bySeed.has(state.seed)) return;
   eps = { ref: r.bySeed.get(state.seed), cand: c.bySeed.get(state.seed) };
   render();
 }
@@ -206,7 +210,7 @@ function render() {
     .attr("x", (L) => (endRight(L) ? x(L.e.n) - 4 : x(L.e.n) + 5)).attr("text-anchor", (L) => (endRight(L) ? "end" : "start"))
     .attr("y", (L, i) => Math.max(covTop + 9, Math.min(covBot - 3, yc(fin(L.e)) + (bothRight ? (i ? 13 : -5) : endRight(L) ? (ball ? -5 : 13) : 4))))
     .attr("font-size", 10.5).attr("font-weight", 800).attr("fill", (L) => L.txt).attr("stroke", "#fff").attr("stroke-width", 3).attr("paint-order", "stroke")
-    .text((L) => `${ball ? `${Math.round(fin(L.e))} px` : `${Math.round(fin(L.e) * 100)} %`} ${L.e.success ? "✓" : "✗"}`);
+    .text((L) => `${ball ? `${Math.round(fin(L.e))} px` : covPct(fin(L.e))} ${L.e.success ? "✓" : "✗"}`);
   // two end labels that still touch (ends at different times, close values): the second moves clear
   const fl = cg.selectAll("text.fin").nodes();
   if (fl.length === 2) {
@@ -221,7 +225,7 @@ function render() {
     const [mx, my] = d3.pointer(ev, svg.node());
     if (my < covTop - 4 || my > covBot + 2 || mx < m.l) { if (svg.attr("data-covtip")) { hideTip(); svg.attr("data-covtip", null); } return; }
     const tt = Math.max(0, Math.min(n - 1, Math.round(x.invert(mx))));
-    const val = (e) => { const a = ball ? e.dist : e.cov; const v = a[Math.min(tt, a.length - 1)]; return v === null || v === undefined ? "–" : ball ? `${Math.round(v)} px` : `${Math.round(v * 100)} %`; };
+    const val = (e) => { const a = ball ? e.dist : e.cov; const v = a[Math.min(tt, a.length - 1)]; return v === null || v === undefined ? "–" : ball ? `${Math.round(v)} px` : covPct(v); };
     svg.attr("data-covtip", 1);
     showTip(ev, `<b>t = ${tt}</b> · ${ball ? "pusher–ball distance" : "block–goal coverage"}<br><span class="k">baseline</span> ${val(eps.ref)} · <span class="k">candidate</span> ${val(eps.cand)}`);
   }).on("mouseleave.cov", () => { hideTip(); svg.attr("data-covtip", null); });
@@ -245,8 +249,9 @@ function bindBrush(bg, m, w, covBot, n) {
         update({ win: null, t: Math.max(0, Math.min(n - 1, Math.round(x.invert(mx)))) });
         return;
       }
-      const [a, b] = ev.selection.map((v) => Math.round(x.invert(v)));
-      update({ win: [a, Math.max(a + 1, b)], t: a });
+      const [a, b] = ev.selection.map((v) => Math.max(0, Math.min(n - 1, Math.round(x.invert(v)))));
+      if (b <= a) { update({ win: null, t: a }); return; }
+      update({ win: [a, b], t: a });
     });
   bg.call(brush);
 }

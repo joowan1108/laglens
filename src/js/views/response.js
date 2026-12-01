@@ -9,7 +9,7 @@
 // three-run test of A, FDR 5 %).
 import { state, update, bus } from "../state.js";
 import { DATA, STRATEGIES, STRAT_LABEL, STRAT_SHORT, LATENCIES, HORIZONS, label, aggregate, aggregateRuns, missingReason, reruns, whyNot, defined } from "../data.js";
-import { COLOR, STRAT_COLOR, STRAT_SYMBOL, METRICS, fmtMetric, showTip, hideTip, size, NA_JUMP } from "../util.js";
+import { COLOR, STRAT_COLOR, STRAT_SYMBOL, METRICS, fmtMetric, showTip, hideTip, size, NA_JUMP, nStates } from "../util.js";
 import { flips, testLine, adjustedInterval, chanceWords } from "./pairs.js";
 
 let root, svg, noteSel;
@@ -85,11 +85,13 @@ function render() {
   const pts = points();
   // a cost that is not defined for the baseline (jump of async d4 h11) has no zero line to draw against
   if (!pts.length || !defined(state.ref, state.metric)) {
-    noteSel.html(`<b>n/a</b> for the baseline: ${NA_JUMP} · choose another baseline in A, or another question in the header`);
+    const naJump = !defined(state.ref, state.metric);
+    noteSel.html(naJump ? `<b>n/a</b> for the baseline: ${NA_JUMP} · choose another baseline in A, or another question in the header` : "no values for these start states");
+    d3.select("#responseControls .legend").html("");  // nothing is drawn, so nothing to key
     const { w, h } = measure();
     svg.selectAll("*").remove();
     svg.append("text").attr("class", "nabase").attr("x", w / 2).attr("y", h / 2).attr("text-anchor", "middle").attr("font-size", 11).attr("fill", COLOR.muted)
-      .text(`${METRICS[state.metric].btn}: n/a for the baseline ${label(state.ref)}`);
+      .text(naJump ? `${METRICS[state.metric].btn}: n/a for the baseline ${label(state.ref)}` : "no values for these start states");
     return;
   }
   svg.selectAll("text.nabase").remove();  // the n/a message of an earlier state never stays behind
@@ -100,7 +102,7 @@ function render() {
   const Mt = METRICS[state.metric], what = isS() ? "success" : Mt.btn.toLowerCase();
   for (const p of pts) p.re = p.reAbs.map((v) => v - base);
   noteSel.html(state.brushed
-    ? `${isS() ? "Success" : Mt.btn} on the <b>${n} start states selected in C</b>, black line = the baseline (Esc clears)${isS() ? " · nothing filled: the selection was made from the outcomes" : ""}`
+    ? `${isS() ? "Success" : Mt.btn} on the <b>${nStates(n)} selected in C</b>, black line = the baseline (Esc clears)${isS() ? " · nothing filled: the selection was made from the outcomes" : ""}`
     : `Lines = the pair's series · point = ${what}, mean of three runs; hollow = each run · orange band = plausible range of the candidate's difference to the black baseline${isS() ? " (filled = it misses the line: unlikely to be chance)" : " (costs: not tested)"} · grey point: d = 0 · click = candidate, shift-click = baseline${naIds.length ? ` · <b>n/a</b> for ${naIds.map(label).join(", ")} (no jump: every chunk runs to its end)` : ""}`);
   const { w, h } = measure();
   const m = { l: 54, r: 30, t: 10, b: 34 };  // room for absolute tick labels ("100 %") next to the axis title
@@ -203,7 +205,7 @@ function render() {
     .attr("stroke", (p) => (p.sig ? "#fff" : STRAT_COLOR[p.strat]))
     .attr("stroke-width", 1);
   mk.select(".hit").attr("cy", (p) => y(p.v)).attr("r", 6).attr("fill", "transparent");
-  mk.on("click", (ev, p) => (ev.shiftKey ? update({ ref: p.id }) : update({ cand: p.id })))
+  mk.on("click", (ev, p) => { hideTip(); if (ev.shiftKey) update({ ref: p.id }); else update({ cand: p.id }); })
     .on("mousemove", (ev, p) => showTip(ev, tipHtml(p)))
     .on("mouseleave", hideTip);
 
@@ -296,6 +298,29 @@ function render() {
 
   // the baseline's value is named on its ring (no separate label on the line, which crowded the plot)
   svg.selectAll("text.zl").remove();
+  // last pass: labels never overprint. In order of importance, each label that touches one already
+  // placed moves up or down by a line; the series' end labels and the check-run label give way first
+  // and are hidden if no place is free
+  const order_ = [...svg.selectAll("g.rg text.who").nodes(), ...svg.selectAll("g.rg text.dv").nodes(),
+    ...svg.selectAll("g.sl text.end").nodes(), ...svg.selectAll("g.chk text").nodes()].filter((t) => t.textContent);
+  const placed = [];
+  const hits = (r) => placed.some((q) => r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1);
+  const plotR = svg.select("rect.pbg").node().getBoundingClientRect();
+  for (const el of order_) {
+    el.removeAttribute("display");
+    const y0 = +el.getAttribute("y");
+    let ok_ = false;
+    for (const dy of [0, -12, 12, -24, 24]) {
+      el.setAttribute("y", y0 + dy);
+      const r = el.getBoundingClientRect();
+      if (!hits(r) && r.top >= plotR.top - 14 && r.bottom <= plotR.bottom + 2) { ok_ = true; placed.push(r); break; }
+    }
+    if (!ok_) {
+      const minor = el.closest("g.sl") || el.closest("g.chk");
+      el.setAttribute("y", y0);
+      if (minor) el.setAttribute("display", "none"); else placed.push(el.getBoundingClientRect());
+    }
+  }
   svg.selectAll("text.xt").data([0]).join("text").attr("class", "axis-title xt").attr("x", w - m.r).attr("y", h - 4)
     .attr("text-anchor", "end").text("inference latency d (steps; 1 step = 100 ms) →");
 }

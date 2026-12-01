@@ -12,6 +12,10 @@ export const STRAT_COLOR = { sync: "#0072B2", naive: "#CC79A7", inpaint: "#009E7
 // redundant shape encoding so that strategy identity never depends on hue alone
 export const STRAT_SYMBOL = { sync: d3.symbolCircle, naive: d3.symbolSquare, inpaint: d3.symbolDiamond };
 export const STRAT_GLYPH = { sync: "●", naive: "■", inpaint: "◆" };
+// "1 start state", "5 start states"
+export const nStates = (k) => `${k} start state${k === 1 ? "" : "s"}`;
+// coverage in percent: one decimal near the 95 % success threshold, whole numbers elsewhere
+export const covPct = (v) => { const p = (v ?? 0) * 100; return p >= 94 && p < 96 ? `${(Math.floor(p * 10) / 10).toFixed(1)} %` : `${Math.round(p)} %`; };
 // the same hues, darkened where they are used for text (reddish purple is too light for small type)
 export const STRAT_INK = { sync: "#0072B2", naive: "#A24F80", inpaint: "#00795A" };
 
