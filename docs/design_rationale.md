@@ -89,11 +89,11 @@ Channel rankings follow Munzner [1] (based on Cleveland & McGill [2] and Heer & 
 - **Parsimony and consistency** across multiple views: each hue has a single meaning everywhere. [9]
 - **Hue budget, chosen by job:**
   - identity: baseline `#222222`, candidate `#E69F00`
-  - strategy: sync `#0072B2`, naive `#D55E00`, inpaint `#009E73`
+  - strategy: sync `#0072B2`, naive `#CC79A7` (reddish purple; was vermillion `#D55E00`, too close to the candidate orange), inpaint `#009E73`
   - event: jump `#c2185b`; "candidate better" in A: purple
   - everything else neutral grey; selection is drawn in ink
 - **Colour-vision-deficiency check.** Colour differences were computed with Machado et al.'s simulation [13] in OKLab (×100):
-  - Strategy hues: smallest difference 9 (tritan, blue–green) and 11 (deutan, vermillion–green). Shape is redundant there.
+  - Strategy hues: smallest difference 9 (tritan, blue–green) and 11 (deutan, reddish purple–green, 7.6). Shape is redundant there.
   - baseline vs candidate: ≥ 48 for every deficiency.
   - candidate vs naive: 13–17. These two only meet in A and B, where the candidate is additionally marked by a labelled ring.
 - **Interaction set**, after Heer & Shneiderman's taxonomy [15]: *select* (a cell, a ranking row, a point, a start state), *filter* (latency filter; start-state brush → A, B), *navigate* (time brush, play), *coordinate* (one shared state; every view listens), *record* (URL parameters reproduce any state).
@@ -127,5 +127,5 @@ Channel rankings follow Munzner [1] (based on Cleveland & McGill [2] and Heer & 
 |---|---|
 | C: the plotted cost is a visible control (Idle · Outdated plan · Jump) | With Success in the header C still needs a cost; naming it as a control replaces a silent choice. |
 | C: cost-by-outcome strip with "failed paid more in X %" (run 0, both schedules) | Supports T4 directly with an effect size instead of band medians; stated as an association. |
-| E: jump scale capped at 2 × the 95th percentile, ▲ on cut bars | One extreme jump (a plan pointing off the table) otherwise flattens every other bar. |
+| E: jump scale capped at 3 × the 95th percentile, ▲ on cut bars | One extreme jump (a plan pointing off the table) otherwise flattens every other bar. |
 | Widths ≤ 1600 px: A and B stacked, page scrolls | Squeezing all five views made A lose its values and B its labels on laptops. |

@@ -1,17 +1,19 @@
 // Colour has exactly one meaning per hue across all views (checked for colour-vision deficiency,
 // see docs/design_rationale.md):
 //   identity of the compared pair: R = near-black, C = orange (C, D, B's R/C columns, rings in A)
-//   strategy (nominal, only in A and the column headers of B): sync blue, naive vermillion, inpaint green
+//   strategy (nominal, only in A and the column headers of B): sync blue, naive reddish purple, inpaint green
 //   chunk-boundary discontinuity (C and D): magenta. Selection is drawn in ink; everything else is grey.
 export const COLOR = {
   ref: "#222222", cand: "#E69F00", sel: "#1d1d1f", seam: "#c2185b",
   ok: "#8e8e98", okLight: "#c9c9d0", fail: "#efeff2",
   block: "#a9adb5", goal: "#6b6b72", ink: "#1d1d1f", muted: "#6b6b72",
 };
-export const STRAT_COLOR = { sync: "#0072B2", naive: "#D55E00", inpaint: "#009E73" };
+export const STRAT_COLOR = { sync: "#0072B2", naive: "#CC79A7", inpaint: "#009E73" };
 // redundant shape encoding so that strategy identity never depends on hue alone
 export const STRAT_SYMBOL = { sync: d3.symbolCircle, naive: d3.symbolSquare, inpaint: d3.symbolDiamond };
 export const STRAT_GLYPH = { sync: "●", naive: "■", inpaint: "◆" };
+// the same hues, darkened where they are used for text (reddish purple is too light for small type)
+export const STRAT_INK = { sync: "#0072B2", naive: "#A24F80", inpaint: "#00795A" };
 
 // The four questions LagLens asks, as one choice that drives both A and B. Each strategy pays for
 // latency with a different cost, so every metric after "success" is named after who pays it.

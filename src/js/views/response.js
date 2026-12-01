@@ -110,12 +110,16 @@ function render() {
   const pk0 = new Set([state.ref, state.cand].map((id) => DATA.schedById.get(id)).filter(Boolean).map((q) => `${q.strategy}${q.horizon}`));
   const shownPts = pts.filter((p) => pk0.has(`${p.strat}${p.h}`) || (p.strat === "sync" && p.d === 0 && [...pk0].some((k) => k.endsWith(String(p.h)))));
   const all = (shownPts.length ? shownPts : pts).flatMap((p) => [p.v, ...p.re]), pad = (d3.max(all) - d3.min(all)) * 0.08 || 1;
-  const y = d3.scaleLinear().domain(isS() ? [Math.min(-base, d3.min(all)), Math.max(1 - base, d3.max(all))] : [Math.min(0, d3.min(all)) - pad, Math.max(0, d3.max(all)) + pad]).range([h - m.b, m.t]);
+  // costs start at an absolute 0 (bottom), so the lines' heights compare as amounts
+  const y = d3.scaleLinear().domain(isS() ? [Math.min(-base, d3.min(all)), Math.max(1 - base, d3.max(all))] : [Math.min(-base, d3.min(all)), Math.max(0, d3.max(all)) + pad]).range([h - m.b, m.t]);
   // the axis reads in absolute terms (the baseline is a reference line, not the zero of the scale):
   // positions are baseline + paired difference, which for the mean of three runs is the schedule's own mean
   const ticks = isS() ? [0, 0.2, 0.4, 0.6, 0.8, 1].map((a) => a - base).filter((v) => v >= y.domain()[0] - 1e-9 && v <= y.domain()[1] + 1e-9)
     : d3.scaleLinear().domain(y.domain().map((v) => v + base)).ticks(6).map((a) => a - base);
-  const absFmt = (v) => (Mt.pct ? `${Math.round((v + base) * 100)} %` : `${Math.round(v + base)}`);
+  // tick labels carry as many decimals as their spacing needs (no "6, 6, 7, 7")
+  const tstep = ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) * (Mt.pct ? 100 : 1) : 1;
+  const tfmt = d3.format(`.${d3.precisionFixed(tstep)}f`);
+  const absFmt = (v) => (Mt.pct ? `${tfmt((v + base) * 100)} %` : tfmt(v + base));
 
   svg.selectAll("rect.pbg").data([0]).join("rect").attr("class", "pbg").attr("x", m.l).attr("y", m.t)
     .attr("width", w - m.l - m.r).attr("height", h - m.t - m.b).attr("fill", "#fafafb");
@@ -137,7 +141,8 @@ function render() {
     .call(d3.axisBottom(x).tickValues(LATENCIES).tickSize(3).tickFormat((d) => (d === state.dfocus ? `${d} = my latency` : d))).call((q) => q.select(".domain").attr("stroke", "#c9c9cf"));
   svg.selectAll("line.zero").data([0]).join("line").attr("class", "zero").attr("x1", m.l).attr("x2", w - m.r)
     .attr("y1", y(0)).attr("y2", y(0)).attr("stroke", COLOR.ref).attr("stroke-width", 1.4);
-  for (const c of ["lines", "marks", "rings"]) svg.selectAll(`g.${c}`).data([0]).join("g").attr("class", c);
+  // layers: lines, the candidate's band (under the marks, so the points stay hoverable), marks, rings
+  for (const c of ["lines", "cib", "marks", "rings"]) svg.selectAll(`g.${c}`).data([0]).join("g").attr("class", c);
 
   // B shows only the two series (strategy × h) that hold the baseline and the candidate: their schedules
   // at every latency, with their runs. Other schedules are chosen in A. An async series starts from
@@ -224,7 +229,7 @@ function render() {
     .map((r) => ({ ...r, p: pts.find((p) => p.id === r.id) })).filter((r) => r.p);
   const rg = svg.select("g.rings").selectAll("g.rg").data(rings, (r) => r.t).join((en) => {
     const q = en.append("g").attr("class", "rg").attr("pointer-events", "none");
-    q.append("rect").attr("class", "ci"); q.append("line"); q.append("circle"); q.append("text").attr("class", "who"); q.append("text").attr("class", "dv"); return q;
+    q.append("line"); q.append("circle"); q.append("text").attr("class", "who"); q.append("text").attr("class", "dv"); return q;
   }).attr("transform", (r) => `translate(${px(r.p)},${y(r.p.v)})`);
   rg.select("circle").attr("r", 7.5).attr("fill", "none").attr("stroke", (r) => r.col).attr("stroke-width", 2.2);
   // the 95 % interval of the candidate's paired difference, drawn along its line to the baseline: where
@@ -234,11 +239,15 @@ function render() {
   // point is filled; costs (not tested) and selections: the plain 95 % interval
   const adj = isS() && candP && state.cand !== state.ref ? adjustedInterval(state.ref, state.cand, state.brushed) : null;
   const ciC = candP && state.cand !== state.ref ? (adj ? { lo: adj.lo / 100, hi: adj.hi / 100 } : aggregateRuns(state.cand, state.metric, state.brushed, state.ref)) : null;
-  rg.select("rect.ci").attr("display", (r) => (r.k === "cand" && ciC && ciC.lo !== null ? null : "none"))
+  svg.select("g.cib").selectAll("rect.ci").data(candP && ciC && ciC.lo !== null ? [candP] : []).join("rect").attr("class", "ci")
+    .attr("transform", (p) => `translate(${px(p)},${y(p.v)})`)
     .attr("x", -4).attr("width", 8).attr("rx", 2)
-    .attr("y", () => (ciC && ciC.hi !== null ? y(ciC.hi) - y(candP.v) : 0))
-    .attr("height", () => (ciC && ciC.lo !== null ? Math.max(1, y(ciC.lo) - y(ciC.hi)) : 0))
-    .attr("fill", COLOR.cand).attr("fill-opacity", 0.22).attr("stroke", COLOR.cand).attr("stroke-opacity", 0.6);
+    .attr("y", () => y(ciC.hi) - y(candP.v))
+    .attr("height", () => Math.max(1, y(ciC.lo) - y(ciC.hi)))
+    .attr("fill", COLOR.cand).attr("fill-opacity", 0.22).attr("stroke", COLOR.cand).attr("stroke-opacity", 0.6)
+    .attr("pointer-events", "all").style("cursor", "help")
+    .on("mousemove", (ev) => showTip(ev, ciC ? `<b>plausible range</b> of the candidate's difference to the baseline: ${adj ? `${Math.round(adj.lo)} … ${Math.round(adj.hi)} points, counting all the pairs compared` : `${fmtMetric(state.metric, ciC.lo, true)} … ${fmtMetric(state.metric, ciC.hi, true)} (95 %, not tested)`}<br>${adj ? (adj.lo > 0 || adj.hi < 0 ? "it misses the black line: <b>unlikely to be chance</b>" : "it crosses the black line: <b>could be chance</b>") : ""}` : ""))
+    .on("mouseleave", hideTip);
   rg.select("line").attr("y1", 0).attr("y2", (r) => (r.k === "cand" ? y(0) - y(r.p.v) : 0))
     .attr("stroke", COLOR.cand).attr("stroke-width", 2).attr("stroke-dasharray", "3 2");
   // word above the ring (below when the candidate is under 0 or the ring is at the top). When the two

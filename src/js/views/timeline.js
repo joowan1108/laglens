@@ -65,10 +65,10 @@ function render() {
   const thr = ball ? 40 : 0.95;  // Catch: touching = centre distance <= pusher 15 px + ball 25 px
   for (const e of [eps.ref, eps.cand]) if (!e.mot) e.mot = motion(e);
   // the jump track's top: a few huge jumps (Catch: a plan pointing off the table) would flatten every
-  // other bar, so the scale stops at twice the 95th percentile and taller bars are cut with a ▲
+  // other bar, so the scale stops at three times the 95th percentile and taller bars are cut with a ▲
   const gaps = [eps.ref, eps.cand].flatMap((e) => e.seams.map((s) => s.gap)).sort(d3.ascending);
   const gtrue = Math.max(30, d3.max(gaps) || 0);
-  const gmax = Math.min(gtrue, Math.max(30, 2 * (d3.quantile(gaps, 0.95) || 0)));
+  const gmax = Math.min(gtrue, Math.max(30, 3 * (d3.quantile(gaps, 0.95) || 0)));
   const capped = gtrue > gmax;
   const ys = d3.scaleLinear().domain([0, gmax]).range([0, motH - 2]);
 
@@ -207,6 +207,24 @@ function render() {
     .attr("y", (L, i) => Math.max(covTop + 9, Math.min(covBot - 3, yc(fin(L.e)) + (bothRight ? (i ? 13 : -5) : endRight(L) ? (ball ? -5 : 13) : 4))))
     .attr("font-size", 10.5).attr("font-weight", 800).attr("fill", (L) => L.txt).attr("stroke", "#fff").attr("stroke-width", 3).attr("paint-order", "stroke")
     .text((L) => `${ball ? `${Math.round(fin(L.e))} px` : `${Math.round(fin(L.e) * 100)} %`} ${L.e.success ? "✓" : "✗"}`);
+  // two end labels that still touch (ends at different times, close values): the second moves clear
+  const fl = cg.selectAll("text.fin").nodes();
+  if (fl.length === 2) {
+    const a = fl[0].getBBox(), b = fl[1].getBBox();
+    if (a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height) {
+      const down = +fl[1].getAttribute("y") + a.height + 2, up = +fl[0].getAttribute("y") - a.height - 2;
+      if (down <= covBot - 3) fl[1].setAttribute("y", down); else fl[1].setAttribute("y", Math.max(covTop + 9, up));
+    }
+  }
+  // the outcome curves read out at the pointer (the brush catches the mouse, so this listens on the svg)
+  svg.on("mousemove.cov", (ev) => {
+    const [mx, my] = d3.pointer(ev, svg.node());
+    if (my < covTop - 4 || my > covBot + 2 || mx < m.l) { if (svg.attr("data-covtip")) { hideTip(); svg.attr("data-covtip", null); } return; }
+    const tt = Math.max(0, Math.min(n - 1, Math.round(x.invert(mx))));
+    const val = (e) => { const a = ball ? e.dist : e.cov; const v = a[Math.min(tt, a.length - 1)]; return v === null || v === undefined ? "–" : ball ? `${Math.round(v)} px` : `${Math.round(v * 100)} %`; };
+    svg.attr("data-covtip", 1);
+    showTip(ev, `<b>t = ${tt}</b> · ${ball ? "pusher–ball distance" : "block–goal coverage"}<br><span class="k">baseline</span> ${val(eps.ref)} · <span class="k">candidate</span> ${val(eps.cand)}`);
+  }).on("mouseleave.cov", () => { hideTip(); svg.attr("data-covtip", null); });
   cursor();
 }
 

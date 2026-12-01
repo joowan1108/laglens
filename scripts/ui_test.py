@@ -89,6 +89,8 @@ with sync_playwright() as p:
     # A pair overview and B latency response are both on screen, side by side
     ok("A pair overview and B latency response are shown together (side by side, or stacked on laptop widths)", pg.is_visible("#pairs") and pg.is_visible("#response")
        and (pg.locator("#pA").bounding_box()["x"] < pg.locator("#pB").bounding_box()["x"] or pg.locator("#pA").bounding_box()["y"] < pg.locator("#pB").bounding_box()["y"]))
+    over = pg.evaluate("[...document.querySelectorAll('.panel .body')].filter(b=>{const s=b.querySelector('svg'); return s && s.getBoundingClientRect().bottom > b.getBoundingClientRect().bottom + 1}).map(b=>b.id)")
+    ok("no view draws past its panel body (e.g. D's board never covers the player)", over == [])
     npc = pg.locator("#pairs rect.pc").count()
     uniq = pg.evaluate("new Set([...document.querySelectorAll('#pairs rect.pc')].map(r=>{const q=d3.select(r).datum(); return [q.r,q.c].sort().join('|')})).size")
     selfp = pg.evaluate("[...document.querySelectorAll('#pairs rect.pc')].filter(r=>{const q=d3.select(r).datum(); return q.r===q.c}).length")

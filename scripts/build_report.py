@@ -72,7 +72,7 @@ def h_svg(eps):
     """Success at d = 4 against the horizon h, one panel per task: mean of the three runs (mark) and the
     range of the three runs (thin bar); sync at d = 0 (no latency) as a grey reference."""
     W, Hh, ml, mt, pw, ph, gap = 420, 168, 34, 22, 172, 108, 32
-    col = {"sync": "#0072B2", "naive": "#D55E00", "inpaint": "#009E73"}
+    col = {"sync": "#0072B2", "naive": "#CC79A7", "inpaint": "#009E73"}
     o = [f'<svg viewBox="0 0 {W} {Hh}" width="{W}" height="{Hh}" font-size="10.5" font-family="Ubuntu Sans, Ubuntu, DejaVu Sans">']
     for k, (task, name) in enumerate([("pusht", "PushT"), ("catch", "Catch the ball")]):
         ep, x0 = eps[task], ml + k * (pw + gap)
@@ -323,6 +323,8 @@ def three_run_tokens(eps):
     rate = lambda name, base: 100 * sum(v["success"] for k_, v in chk[name].items() if k_.split("_r")[0] == base) / sum(v["n"] for k_, v in chk[name].items() if k_.split("_r")[0] == base)
     for h in HS:
         t[f"SKIP4_{h}"] = f"{rate('skip4', f'sync_d0_h{h}'):.0f}"
+    t["SK0_11"] = f"{100 * mean3(eps['pusht'], 'sync_d0_h11'):.0f}"
+    assert rate("skip4", "sync_d0_h11") <= 100 * mean3(eps["pusht"], "sync_d0_h11"), "no gain at h11 either"
     assert rate("skip4", "sync_d0_h4") > 1.5 * 100 * mean3(eps["pusht"], "sync_d0_h4"), "skipping the first actions helps at h4"
     assert rate("skip4", "sync_d0_h8") <= 100 * mean3(eps["pusht"], "sync_d0_h8"), "but not at h8"
     if "ddpm100" in chk:

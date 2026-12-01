@@ -13,7 +13,7 @@
 // pairs of the task; costs are described, not tested). Click a cell = that pair; ⇄ swap turns it round.
 import { state, update, bus } from "../state.js";
 import { DATA, STRATEGIES, STRAT_SHORT, HORIZONS, LATENCIES, label, aggregate, aggregateRuns, comparable, whyNot, reruns, rerunFlipText, defined } from "../data.js";
-import { COLOR, STRAT_COLOR, STRAT_SYMBOL, STRAT_GLYPH, METRICS, fmtMetric, showTip, hideTip, size, NA_JUMP } from "../util.js";
+import { COLOR, STRAT_COLOR, STRAT_INK, STRAT_SYMBOL, STRAT_GLYPH, METRICS, fmtMetric, showTip, hideTip, size, NA_JUMP } from "../util.js";
 
 const BETTER = "#5e3c99", WORSE = "#8a8a92", MID = "#f7f7f8";
 // The colour scale is fixed per question and task, so a colour means the same difference under every
@@ -25,11 +25,11 @@ function scale() {
   const key = `${DATA.task}|${state.metric}`;
   if (scaleCache.key !== key) {
     const ids = DATA.schedules.map((x) => x.schedule);
-    // 75th percentile of |difference| over the comparable pairs, so that one extreme schedule (Catch
-    // naive d4 h4 jumps) does not wash out every other cell; larger values take the end colour
+    // 95th percentile of |difference| over the comparable pairs, so the colour still carries magnitude
+    // while one extreme schedule (Catch naive d4 h4 jumps) does not wash out every other cell
     const vs = [];
     for (const a of ids) for (const b of ids) if (a < b && comparable(a, b)) { const v = aggregateRuns(b, state.metric, null, a).v; if (v !== null) vs.push(Math.abs(v)); }
-    scaleCache = { key, v: Math.max(1, d3.quantile(vs.sort(d3.ascending), 0.75)) };
+    scaleCache = { key, v: Math.max(1, d3.quantile(vs.sort(d3.ascending), 0.95)) };
   }
   return scaleCache.v;
 }
@@ -50,7 +50,13 @@ export function initPairs() {
   ctr.append("span").attr("class", "plgwrap");
   ctr.select(".plgwrap").html(`<span class="plg" title="candidate − baseline, percentage points of success on the same start states"><span class="it"><span class="lo"></span> <span class="ramp"></span> <span class="hi"></span></span>
     <span class="it fritem"><span class="fr"></span><span class="fam">unlikely to be chance</span></span>
-    <span class="it"><span class="cu"></span>current pair</span></span>`);
+    <span class="it"><span class="cu"></span>current pair</span>
+    <span class="it howsure">how sure?</span></span>`);
+  ctr.select(".howsure").on("mousemove", (ev) => showTip(ev, `<b>How sure is a difference?</b> Every schedule ran three times from the same 30 start states.<br>
+    · <b>dark frame</b> (A), <b>filled point</b> and <b>orange band</b> (B), <b>▌</b> (ranking): one test on all three runs, adjusted for all the pairs compared. A frame or a band that misses B's black line = unlikely to be chance; the band is the range of differences the data still allow.<br>
+    · <b>hollow marks</b> (A ranking, B): each of the three runs, the spread chance alone produces.<br>
+    · <b>≈</b> (C): this start state does not give the same outcome in all three runs, so its flip may be chance.<br>
+    <span class="k">The best schedule in the ranking is picked from the same data, which if anything favours finding gaps to it.</span>`)).on("mouseleave", hideTip);
   bus.on("change.pairs", (keys) => {
     if (["task", "ref", "cand", "metric", "brushed", "dfocus", "blocked"].some((k) => keys.has(k))) render();
   });
@@ -153,7 +159,7 @@ function render() {
   svg.selectAll("g.band").data(bands, (q) => q.k).join((en) => { const g = en.append("g").attr("class", "band"); g.append("rect"); g.append("text"); return g; })
     .call((g) => g.select("rect").attr("x", (q) => q.x).attr("y", 39).attr("width", (q) => q.w).attr("height", 3).attr("fill", (q) => STRAT_COLOR[q.s]))
     .call((g) => g.select("text").attr("x", (q) => q.x + q.w / 2).attr("y", 36).attr("text-anchor", "middle").style("font-size", "9.5px").attr("font-weight", 700)
-      .attr("fill", (q) => STRAT_COLOR[q.s]).text((q) => (q.w >= STRAT_SHORT[q.s].length * 6 ? STRAT_SHORT[q.s] : STRAT_GLYPH[q.s])));
+      .attr("fill", (q) => STRAT_INK[q.s]).text((q) => (q.w >= STRAT_SHORT[q.s].length * 6 ? STRAT_SHORT[q.s] : STRAT_GLYPH[q.s])));
   const colH = d3.range(8).map((j) => ({ k: `c${j}`, x: colX("tri", j) + (cs - 1) / 2, t: `h${HORIZONS[j % 3]}` }));
   svg.selectAll("text.ch").data(colH, (q) => q.k).join("text").attr("class", "ch").attr("x", (q) => q.x).attr("y", top - 5).attr("text-anchor", "middle")
     .style("font-size", `${Math.max(7, Math.min(10, cs * 0.4))}px`).attr("fill", COLOR.muted).text((q) => q.t);
@@ -173,7 +179,12 @@ function render() {
     .attr("pointer-events", "none").attr("x", (q) => pos(q)[0] + (cs - 1) / 2).attr("y", (q) => pos(q)[1] + (cs - 1) / 2 + 3.5)
     .attr("text-anchor", "middle").attr("font-size", Math.min(11, cs * 0.4)).attr("font-weight", (q) => (q.sig ? 700 : 400)).attr("opacity", (q) => (involved(q) ? 1 : 0.18))
     .attr("fill", (q) => (q.na ? COLOR.muted : Math.abs(q.v) / M > 0.5 ? "#fff" : COLOR.ink))
-    .text((q) => { if (q.na) return "n/a"; const k = Math.round(q.v * (Mt0.pct ? 100 : 1)); return k > 0 ? `+${k}` : k < 0 ? `−${-k}` : "0"; });
+    .text((q) => {
+      if (q.na) return "n/a";
+      // the swapped pair's own cell reads the pair's way round (⇄), the other cells keep the table's orientation
+      const k = Math.round(q.v * (Mt0.pct ? 100 : 1)) * (flipped && q === cur ? -1 : 1);
+      return `${flipped && q === cur ? "⇄" : ""}${k > 0 ? `+${k}` : k < 0 ? `−${-k}` : "0"}`;
+    });
   sel.on("mousemove", (ev, q) => {
     const Mt = METRICS[state.metric];
     const what = q.block === "lat" ? "<span class=\"k\">what more latency costs</span><br>" : q.block === "d0" ? "<span class=\"k\">sync without latency, other h</span><br>" : "<span class=\"k\">same latency, other strategy or h</span><br>";

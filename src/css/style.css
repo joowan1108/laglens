@@ -7,7 +7,7 @@
   --ref: #222222;
   --cand: #E69F00;
   --sync: #0072B2;
-  --naive: #D55E00;
+  --naive: #CC79A7;
   --inpaint: #009E73;
   --seam: #c2185b;
   --font: "Inter", "Ubuntu Sans", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
@@ -170,3 +170,4 @@ svg text { -webkit-user-select: none; user-select: none; }
   #pA { flex: 58 1 0; } #pB { flex: 42 1 0; }
   #pC { flex: 38 1 0; }
 }
+.plg .howsure { cursor: help; color: var(--ink); font-weight: 600; text-decoration: underline dotted; }

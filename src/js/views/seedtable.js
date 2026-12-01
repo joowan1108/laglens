@@ -126,7 +126,7 @@ function render() {
     .selectAll("button").classed("on", (d) => d === ck).property("disabled", () => !!BY_METRIC[state.metric]);
   const { w, h } = size(root.node());
   svg.attr("width", w).attr("height", h);
-  const top = 52, bottom = 30, left = 34;
+  const top = 74, bottom = 30, left = 34;  // room above the rows for the headers and the cost-by-outcome strip
   const L = layout(top, h - top - bottom);
   const { rows, rh } = L;
   const order = [...rows.values()];
@@ -134,7 +134,7 @@ function render() {
 
   // ---- outcome cells: baseline | candidate ----------------------------------------------------
   // per schedule: one wide cell (run 0, the run replayed in D) and one narrow cell per re-run
-  const mw = nRe ? 13 : 22, rw = 5, cw = mw + nRe * (rw + 1), gap = 5;
+  const mw = nRe ? 15 : 22, rw = 7, cw = mw + nRe * (rw + 1), gap = 5;
   const cols = [{ id: state.ref, col: COLOR.ref, t: "baseline", txt: COLOR.ref }, { id: state.cand, col: COLOR.cand, t: "candidate", txt: "#9a6a00" }];
   const xpos = (i) => left + i * (cw + gap);
   const matR = xpos(2) - gap + 4;
@@ -186,7 +186,10 @@ function render() {
   const matW = matR - left;
   svg.selectAll("text.nz").data(order.filter((r) => noisy.has(r.seed)), (d) => d.seed).join("text").attr("class", "nz")
     .attr("x", matR + 3).attr("dy", "0.8em").attr("font-size", Math.min(11, rh * 0.8)).attr("font-weight", 700).attr("fill", COLOR.muted)
-    .attr("pointer-events", "none").text("≈").transition().duration(300).attr("y", (d) => d.y - 1);
+    .style("cursor", "help").text("≈")
+    .on("mousemove", (ev, d) => showTip(ev, `<b>≈ not repeatable</b>: from start state ${d.seed}, the baseline or the candidate does not give the same outcome in all three runs, so a flip here may be chance`))
+    .on("mouseleave", hideTip)
+    .transition().duration(300).attr("y", (d) => d.y - 1);
 
   // ---- paired shift (dumbbells) ---------------------------------------------------------------
   const dl = matR + 26, dr = w - 10;
@@ -202,12 +205,12 @@ function render() {
     .call(d3.axisBottom(x).tickValues(ticks).tickSize(3).tickFormat(C.pct ? d3.format(".0%") : d3.format("~s"))).call((g) => g.select(".domain").attr("stroke", "#c9c9cf"));
   svg.selectAll("text.dxt").data([0]).join("text").attr("class", "axis-title dxt").attr("x", dr).attr("y", L.bottom + 26).attr("text-anchor", "end")
     .text(C.axis);
-  svg.selectAll("text.dht").data([0]).join("text").attr("class", "dht").attr("x", dl).attr("y", top - 18).attr("font-size", 10.5).attr("font-weight", 700)
+  svg.selectAll("text.dht").data([0]).join("text").attr("class", "dht").attr("x", dl).attr("y", 13).attr("font-size", 10.5).attr("font-weight", 700)
     .html(`<tspan fill="${COLOR.ref}">●</tspan> baseline → <tspan fill="${COLOR.cand}">●</tspan> candidate`);
-  svg.selectAll("text.dht2").data([0]).join("text").attr("class", "dht2 axis-title").attr("x", dl).attr("y", top - 6).attr("font-size", 9)
+  svg.selectAll("text.dht2").data([0]).join("text").attr("class", "dht2 axis-title").attr("x", dl).attr("y", 26).attr("font-size", 9)
     .text(`${C.name}, in the same start state`);
   const naSide = [["baseline", state.ref], ["candidate", state.cand]].filter(([, id]) => !defined(id, k)).map(([w_]) => w_);
-  svg.selectAll("text.dna").data(naSide.length ? [0] : []).join("text").attr("class", "dna axis-title").attr("x", dr).attr("y", top - 18).attr("text-anchor", "end")
+  svg.selectAll("text.dna").data(naSide.length ? [0] : []).join("text").attr("class", "dna axis-title").attr("x", dr).attr("y", 13).attr("text-anchor", "end")
     .attr("font-size", 9).text(`${C.btn}: n/a for the ${naSide.join(" and ")}`)
     .on("mousemove", (ev) => showTip(ev, `<b>n/a</b>: ${NA_JUMP}`)).on("mouseleave", hideTip);
 
@@ -277,21 +280,27 @@ function render() {
   // dumbbells' scale type, with medians and a common-language effect size: in how many of all
   // (failed, succeeded) pairs of episodes the failed one paid more
   const hdrEnd = svg.select("text.dht2").node()?.getComputedTextLength() ?? 0;
-  const sx0 = Math.max(dl + hdrEnd + 30, dl + (dr - dl) * 0.5), sx1 = dr;
+  // drawn on the dumbbells' own x axis, just above the rows: ✗ = failed, ✓ = succeeded
+  const sx0 = dl, sx1 = dr;
   const epsAll = [state.ref, state.cand].flatMap((id, ri) => DATA.seeds.map((s_) => DATA.ep.get(id).get(s_)).filter((e) => e && e[k] !== null && e[k] !== undefined).map((e) => ({ v: e[k], ok: e.success, ri })));
   const fail = epsAll.filter((e) => !e.ok), succ = epsAll.filter((e) => e.ok);
-  const showStrip = !constant && sx1 - sx0 > 140 && fail.length && succ.length;
-  const xs = (C.pct ? d3.scaleLinear() : d3.scaleSymlog().constant(1)).domain(x.domain()).range([sx0 + 64, sx1 - 4]);
+  const showStrip = !constant && fail.length && succ.length;
+  const xs = x;
   let auc = null;
   if (showStrip) { let w_ = 0; for (const f of fail) for (const s_ of succ) w_ += f.v > s_.v ? 1 : f.v === s_.v ? 0.5 : 0; auc = w_ / (fail.length * succ.length); }
-  const rowsS = showStrip ? [{ t: "failed", d: fail, y: 10 }, { t: "succeeded", d: succ, y: 24 }] : [];
+  const rowsS = showStrip ? [{ t: "✗", d: fail, y: top - 30 }, { t: "✓", d: succ, y: top - 16 }] : [];
   const st_ = svg.selectAll("g.ostrip").data(rowsS, (r) => r.t).join((en) => { const g = en.append("g").attr("class", "ostrip"); g.append("text").attr("class", "ol"); g.append("line").attr("class", "om"); return g; })
     .attr("transform", (r) => `translate(0,${r.y})`);
-  st_.select(".ol").attr("x", sx0 + 60).attr("y", 3.5).attr("text-anchor", "end").attr("font-size", 9).attr("fill", COLOR.muted).text((r) => `${r.t} (${r.d.length})`);
+  st_.select(".ol").attr("x", sx0 - 8).attr("y", 3.5).attr("text-anchor", "end").attr("font-size", 10).attr("font-weight", 700).attr("fill", COLOR.muted).text((r) => r.t);
   st_.selectAll("circle").data((r) => r.d).join("circle").attr("cx", (e) => xs(e.v)).attr("r", 2.1).attr("fill", (e) => (e.ri ? COLOR.cand : COLOR.ref)).attr("fill-opacity", 0.55);
   st_.select(".om").attr("x1", (r) => xs(d3.median(r.d, (e) => e.v))).attr("x2", (r) => xs(d3.median(r.d, (e) => e.v))).attr("y1", -6).attr("y2", 6).attr("stroke", COLOR.ink).attr("stroke-width", 2);
-  svg.selectAll("text.oauc").data(showStrip ? [0] : []).join("text").attr("class", "oauc").attr("x", sx1).attr("y", 45).attr("text-anchor", "end").attr("font-size", 9).attr("fill", COLOR.ink)
-    .text(() => `failed paid more in ${Math.round(auc * 100)} %`)
+  svg.selectAll("text.oauc").data(showStrip ? [0] : []).join("text").attr("class", "oauc").attr("x", sx1).attr("y", naSide.length ? 26 : 13).attr("text-anchor", "end").attr("font-size", 9).attr("fill", COLOR.ink)
+    .text(() => `run 0, ✗ failed vs. ✓ succeeded: the failed one paid more in ${Math.round(auc * 100)} % of pairs`)
+    .each(function () {  // shorter wording where the header line leaves less room
+      const used = (naSide.length ? svg.select("text.dht2") : svg.select("text.dht")).node();
+      const room = sx1 - dl - (used ? used.getComputedTextLength() : 0) - 16;
+      for (const t of [this.textContent, `✗ failed vs. ✓ succeeded: failed paid more in ${Math.round(auc * 100)} %`, `failed paid more: ${Math.round(auc * 100)} %`]) { this.textContent = t; if (this.getComputedTextLength() <= room) break; }
+    })
     .on("mousemove", (ev) => showTip(ev, `<b>does this cost go with failure?</b> Every run-0 episode of both schedules, split by outcome (dots; tick = median).<br>In <b>${Math.round(auc * 100)} %</b> of all (failed, succeeded) pairs of episodes the failed one paid more (50 % = no association). An association, not a cause.`))
     .on("mouseleave", hideTip);
   const db = svg.selectAll("g.db").data(constant ? [] : order, (r) => r.seed).join((en) => {

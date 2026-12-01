@@ -24,7 +24,7 @@ def strategy_svg(jump, idle):
     o = ['<svg viewBox="0 0 650 214" width="540" height="178" font-size="12" font-family="Ubuntu Sans, Ubuntu, DejaVu Sans">',
          '<defs><pattern id="hatchS" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line y2="4" stroke="#a9a9b1" stroke-width="1.2"/></pattern></defs>']
     rows = [("sync", "Sync", "#0072B2", ["waits while the policy thinks:", f"idle {idle*100:.0f} % of the time · jumps ≈ <b>{jump['sync']:.0f} px</b>"]),
-            ("naive", "Naive async", "#D55E00", ["keeps moving; the new chunk ignores", f"the old one → jumps ≈ <b>{jump['naive']:.0f} px</b>"]),
+            ("naive", "Naive async", "#CC79A7", ["keeps moving; the new chunk ignores", f"the old one → jumps ≈ <b>{jump['naive']:.0f} px</b>"]),
             ("inpaint", "Inpaint async", "#009E73", ["keeps moving; the new chunk continues", f"the old one → jumps ≈ <b>{jump['inpaint']:.0f} px</b>"])]
     for k, (key, name, col, note) in enumerate(rows):
         y = 4 + k * 66
@@ -62,7 +62,7 @@ def strategy_svg(jump, idle):
     return "".join(o)
 
 
-RESULT_COL = {"sync": ("#0072B2", "circle"), "naive": ("#D55E00", "square"), "inpaint": ("#009E73", "diamond")}
+RESULT_COL = {"sync": ("#0072B2", "circle"), "naive": ("#CC79A7", "square"), "inpaint": ("#009E73", "diamond")}
 
 
 def results_svg(scheds, h=4):

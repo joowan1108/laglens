@@ -125,7 +125,7 @@ xe2 = seg(ax + 80, ay + 36, ["d = 2", "d = 4"], 1)
 rbox(xe2 + 10, ay + 36, 62, 22); txt(xe2 + 41, ay + 52, "⇄ swap", 12, INK, "middle")
 mx, my, mc = ax + 112, ay + 104, 19
 fam = ["● Sync h4", "● Sync h8", "■ Naive h4", "■ Naive h8", "◆ Inpaint h4", "◆ Inpaint h8"]
-fcol = ["#0072B2", "#0072B2", "#D55E00", "#D55E00", "#009E73", "#009E73"]
+fcol = ["#0072B2", "#0072B2", "#CC79A7", "#CC79A7", "#009E73", "#009E73"]
 txt(ax + 14, ay + 76, "at d = 4: which strategy and h?", 11.5, weight="bold")
 txt(mx, my - 10, "baseline (column)", 10.5, R, weight="bold")
 add(f'<text transform="translate({ax + 18},{my + 60}) rotate(-90)" font-size="11" font-weight="bold" fill="#9a6a00" text-anchor="middle">candidate (row)</text>')

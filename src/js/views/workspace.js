@@ -121,14 +121,21 @@ let focus = null;  // run hovered in the side cards: the other run is dimmed
 
 function render() {
   if (!eps.ref) return;
+  // what the objects on the board are (one of each per run, in the run's colour); written before the
+  // panel is measured, so a longer key shrinks the board instead of pushing it over the player
+  d3.select("#dObj").html(DATA.task === "catch" ? "<b>●</b> pusher · <b>◯</b> ball (one per run)" : "<b>●</b> pusher · <b>T</b> block · dashed T = goal");
   const { w, h } = size(root.node());
   svg.attr("width", w).attr("height", h);
   const cardW = Math.max(170, Math.min(240, w * 0.36));
-  const side = Math.max(140, Math.min(h - 6, w - cardW - 16));
+  // a tall, narrow panel (laptop layout) puts the cards under the board, side by side, so the board can
+  // use the full width instead of leaving the lower half empty
+  const besideSide = Math.max(140, Math.min(h - 6, w - cardW - 16));
+  const belowSide = Math.min(w - 6, h - 6 - 120);
+  const below = belowSide > besideSide + 60;
+  const side = below ? belowSide : besideSide;
   const s = d3.scaleLinear().domain([0, 512]).range([0, side]);
   slider.property("value", state.t);
-  // what the objects on the board are (one of each per run, in the run's colour)
-  d3.select("#dObj").html(DATA.task === "catch" ? "<b>●</b> pusher · <b>◯</b> ball (one per run)" : "<b>●</b> pusher · <b>T</b> block · dashed T = goal");
+
   tval.text(`t = ${state.t} (${(state.t / 10).toFixed(1)} s)`);
   const ball = DATA.task === "catch";
   const runs = [
@@ -221,16 +228,18 @@ function render() {
   });
 
   // side cards: who is who, the outcome, and what each robot is doing now; hover = show only that run
-  const cx = side + 16;
+  const cx = below ? 8 : side + 16;
+  const cardY = (i) => (below ? side + 12 : 6 + i * 96), cardX = (i) => (below ? cx + i * ((w - 8) / 2) : cx);
+  const cardWd = below ? (w - 8) / 2 - 10 : Math.max(60, w - cx - 2);
   const cards = svg.selectAll("g.card").data(runs, (d) => d.which).join((en) => {
     const g = en.append("g").attr("class", "card").style("cursor", "default");
     g.append("rect").attr("class", "cbg"); g.append("circle").attr("class", "sw");
     g.append("text").attr("class", "c1"); g.append("text").attr("class", "c2"); g.append("text").attr("class", "c3");
     g.append("g").attr("class", "cs");
     return g;
-  }).attr("transform", (d, i) => `translate(${cx},${6 + i * 96})`)
+  }).attr("transform", (d, i) => `translate(${cardX(i)},${cardY(i)})`)
     .on("mouseenter", (ev, d) => { focus = d.which; render(); }).on("mouseleave", () => { focus = null; render(); });
-  cards.select(".cbg").attr("x", -6).attr("y", -4).attr("width", Math.max(60, w - cx - 2)).attr("height", 88).attr("rx", 6)
+  cards.select(".cbg").attr("x", -6).attr("y", -4).attr("width", cardWd).attr("height", 88).attr("rx", 6)
     .attr("fill", (d) => (focus === d.which ? "#f4f4f6" : "#fff")).attr("stroke", (d) => d.col).attr("stroke-opacity", 0.5);
   cards.select(".sw").attr("cx", 6).attr("cy", 9).attr("r", 6).attr("fill", (d) => d.col).attr("fill-opacity", 0.3).attr("stroke", (d) => d.col).attr("stroke-width", 2);
   cards.select(".c1").attr("x", 18).attr("y", 13).attr("font-weight", 800).attr("font-size", 12).attr("fill", (d) => d.txt)
@@ -244,7 +253,7 @@ function render() {
   cards.select(".cs").selectAll("text").data((d) => d.st.lines.map((l) => ({ l, k: d.st.k }))).join("text")
     .attr("x", 0).attr("y", (q, i) => 62 + i * 14).attr("font-size", 11).attr("fill", (q) => (q.k === "wait" ? "#0072B2" : COLOR.muted))
     .attr("font-weight", (q) => (q.k === "act" ? 400 : 700)).text((q) => q.l);
-  svg.selectAll("text.split").data([0]).join("text").attr("class", "split").attr("x", cx).attr("y", 6 + 2 * 96 + 10)
+  svg.selectAll("text.split").data([0]).join("text").attr("class", "split").attr("x", cx).attr("y", below ? side + 12 + 100 : 6 + 2 * 96 + 10)
     .attr("font-size", 10.5).attr("fill", COLOR.muted)
     .text(opened === null ? "the two runs stay together" : `t = ${opened.t}: ${opened.why}`)
     .each(function () {  // fits the space beside the board (smaller type, then shortened)

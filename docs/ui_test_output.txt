@@ -3,6 +3,7 @@ PASS  guide is a step-by-step tour that highlights each view (7 steps)
 PASS  guide closes
 PASS  the header names the compared pair with role and strategy
 PASS  A pair overview and B latency response are shown together (side by side, or stacked on laptop widths)
+PASS  no view draws past its panel body (e.g. D's board never covers the player)
 PASS  A shows only my latency (d = 4): its 45 pairs, each exactly once, no diagonal, no mirrored cells, no hatched pairs
 PASS  A is the triangle at d = 4 (36) and the column against no latency (9)
 PASS  pair overview frames pairs whose paired difference is unlikely to be chance
