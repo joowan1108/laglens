@@ -12,26 +12,35 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def expected_frames(csv_path):
-    """Independent recomputation of A's frames: exact McNemar on run 0 over the comparable pairs,
+    """Independent recomputation of A's frames: per start state, successes over the three runs of each
+    schedule (0-3); exact two-sided sign-flip test on the 30 differences over the comparable pairs,
     Benjamini-Hochberg at 5 %; returns the number of framed ordered cells (2 per pair)."""
-    import csv, itertools, math
-    out = {}
+    import csv, itertools
+    k = {}
     for r in csv.DictReader(open(csv_path)):
-        if "_r" in r["schedule"]: continue
-        out.setdefault(r["schedule"], {})[r["seed"]] = int(float(r["success"]))
+        base = r["schedule"].split("_r")[0] if "_r" in r["schedule"] else r["schedule"]
+        k.setdefault(base, {}).setdefault(r["seed"], 0)
+        k[base][r["seed"]] += int(float(r["success"]))
     P = lambda i: (i.split("_")[0], int(i.split("_")[1][1:]), int(i.split("_")[2][1:]))
     def comp(a, b):
         A, B = P(a), P(b)
         if A[1] == B[1]: return True
         if A[2] != B[2]: return False
         return A[0] == B[0] or A[1] == 0 or B[1] == 0
+    def signflip(diffs):
+        dist = {0: 1}
+        for d in diffs:
+            if not d: continue
+            nd = {}
+            for s_, c in dist.items():
+                for v in (s_ + d, s_ - d): nd[v] = nd.get(v, 0) + c
+            dist = nd
+        obs = abs(sum(diffs))
+        return sum(c for s_, c in dist.items() if abs(s_) >= obs) / sum(dist.values())
     ps = []
-    for a, b in itertools.combinations(sorted(out), 2):
+    for a, b in itertools.combinations(sorted(k), 2):
         if not comp(a, b): continue
-        g = sum(out[a][s] == 0 and out[b][s] == 1 for s in out[a]); l = sum(out[a][s] == 1 and out[b][s] == 0 for s in out[a])
-        n = g + l
-        p = 1.0 if n == 0 else min(1.0, 2 * sum(math.comb(n, i) for i in range(min(g, l) + 1)) / 2 ** n)
-        ps.append(p)
+        ps.append(signflip([k[b][s] - k[a][s] for s in k[a]]))
     ps.sort(); m = len(ps); q = [0.0] * m; run = 1.0
     for i in range(m - 1, -1, -1): run = min(run, ps[i] * m / (i + 1)); q[i] = run
     return 2 * sum(x < 0.05 for x in q), m
@@ -129,7 +138,7 @@ with sync_playwright() as p:
     ok("B click sets candidate", S("cand") == target)
     marks.nth(idx_of("sync_d4_h4")).locator("circle.hit").click(modifiers=["Shift"], force=True)
     ok("B shift-click sets reference", S("ref") == "sync_d4_h4")
-    ok("B shows the re-runs of every schedule as small hollow marks", pg.locator("#response g.pm g.re circle").count() == 2 * 21)
+    ok("B shows each of the three runs of every schedule as a small hollow mark (symbol = their mean)", pg.locator("#response g.pm g.re circle").count() == 3 * 21)
     marks.nth(idx_of(target)).locator("circle.hit").hover(force=True)
     ok("B tooltip gives the paired difference to the baseline", pg.is_visible("#tooltip") and "vs baseline:" in pg.inner_text("#tooltip"))
     pg.hover("#responseControls .legend .li[data-strat=naive]")
@@ -241,7 +250,7 @@ with sync_playwright() as p:
     ok("Catch: D draws the ball and no T", pg.locator("#workspace g.block circle").count() == 2 and pg.locator("#workspace g.block path.bl").count() == 0 and pg.locator("#workspace path.gl").count() == 0)
     ok("Catch: E shows the pusher–ball distance", "pusher–ball distance" in pg.inner_text("#timeline"))
     ok("Catch: D cards give the distance to the ball", "distance to ball" in pg.inner_text("#workspace"))
-    ok("Catch: B shows the two re-runs of every schedule as small hollow marks", pg.locator("#response g.pm g.re circle").count() == 2 * 21)
+    ok("Catch: B shows the three runs of every schedule as small hollow marks", pg.locator("#response g.pm g.re circle").count() == 3 * 21)
     ok("Catch: C shows two narrow re-run cells per schedule and start state", pg.locator("#seedtable rect.cr").count() == 2 * 2 * 30)
     ok("Catch: C marks start states whose outcome is not the same in all runs (≈) and counts the flips that come back",
        pg.locator("#seedtable text.nz").count() > 0 and "come back in all 3 runs" in pg.inner_text("#seedNote"))

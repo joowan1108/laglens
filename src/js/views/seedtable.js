@@ -11,6 +11,7 @@
 import { state, update, bus } from "../state.js";
 import { DATA, STRAT_LABEL, label, outcomes, reruns, rerunFlips, defined } from "../data.js";
 import { COLOR, showTip, hideTip, size, NA_JUMP } from "../util.js";
+import { flips } from "./pairs.js";
 
 let root, svg, ctrSel, brush, brushKey = null;
 const COSTS = {
@@ -98,8 +99,10 @@ function render() {
   const flipsN = DATA.seeds.filter((s) => band(s) === "gain" || band(s) === "loss");
   const solid = flipsN.filter((s) => !noisy.has(s)).length;
   const fr = rerunFlips(state.ref), fc = rerunFlips(state.cand), f1 = (v) => (Number.isInteger(v) ? v : v.toFixed(1));
-  d3.select("#seedNote").html(`<b>${cnt.get("gain") || 0} rescued</b>, <b>${cnt.get("loss") || 0} lost</b> of ${DATA.seeds.length} start states
-    ${nRe ? `· <b>${solid} of these ${flipsN.length} flips</b> come back in all ${nRe + 1} runs of both schedules; <b>≈</b> marks the others · <span style="white-space:nowrap">a plain re-run alone flips ${f1(fr)} (baseline) and ${f1(fc)} (candidate) start states</span>` : ""}`);
+  // the bands are run 0 (the run replayed in D and E); the test in A uses all three runs
+  const T = nRe ? flips(state.ref, state.cand, null) : null;
+  d3.select("#seedNote").html(`run 0: <b>${cnt.get("gain") || 0} rescued</b>, <b>${cnt.get("loss") || 0} lost</b> of ${DATA.seeds.length} start states
+    ${nRe ? `· <b>${solid} of these ${flipsN.length} flips</b> come back in all ${nRe + 1} runs of both schedules; <b>≈</b> marks the others · a plain re-run alone flips ${f1(fr)} (baseline) and ${f1(fc)} (candidate) · <b>all ${T.nr} runs: ${T.better} better, ${T.worse} worse</b>${T.comparable ? (T.sig ? " (framed in A)" : " (not established)") : ""}` : ""}`);
   const ck = costKey(), C = COSTS[ck], k = C.k;
   ctrSel.select(".ctext").html(`row = start state · <span class="sw okb"></span><span class="sw okc"></span> success under baseline / candidate, empty = failure${nRe ? " · narrow = run again" : ""} · right: what each run paid (<b>${C.btn.toLowerCase()}</b>)`);
   const { w, h } = size(root.node());

@@ -2,11 +2,11 @@
 // chosen from what the data show instead of from a drop-down. Rows = baseline, columns = candidate,
 // both ordered strategy → h → d. A cell's colour is the mean paired difference candidate − baseline
 // over the same start states for the question chosen in the bar (purple = candidate better, grey =
-// candidate worse, white = no difference); a dark frame marks differences that are unlikely to be chance:
-// for success (binary, paired) an exact McNemar test on the start states that flip, p < 0.05; for the
-// cost questions the 95 % interval of the paired difference excludes 0. Click a cell = load that pair.
+// candidate worse, white = no difference), over all three runs of each schedule; a dark frame marks
+// success differences that are unlikely to be chance (see seedTest below; costs are described, not
+// tested). Click a cell = load that pair.
 import { state, update, bus } from "../state.js";
-import { DATA, STRATEGIES, HORIZONS, LATENCIES, label, aggregate, comparable, whyNot, reruns, rerunFlips, defined } from "../data.js";
+import { DATA, STRATEGIES, HORIZONS, LATENCIES, label, aggregate, aggregateRuns, comparable, whyNot, reruns, rerunFlips, defined } from "../data.js";
 import { COLOR, STRAT_COLOR, STRAT_SYMBOL, METRICS, fmtMetric, showTip, hideTip, size, NA_JUMP } from "../util.js";
 
 const BETTER = "#5e3c99", WORSE = "#8a8a92", MID = "#f7f7f8";
@@ -23,7 +23,7 @@ function scale() {
     // 75th percentile of |difference| over the comparable pairs, so that one extreme schedule (Catch
     // naive d4 h4 jumps) does not wash out every other cell; larger values take the end colour
     const vs = [];
-    for (const a of ids) for (const b of ids) if (a < b && comparable(a, b)) { const v = aggregate(b, state.metric, null, a).v; if (v !== null) vs.push(Math.abs(v)); }
+    for (const a of ids) for (const b of ids) if (a < b && comparable(a, b)) { const v = aggregateRuns(b, state.metric, null, a).v; if (v !== null) vs.push(Math.abs(v)); }
     scaleCache = { key, v: Math.max(1, d3.quantile(vs.sort(d3.ascending), 0.75)) };
   }
   return scaleCache.v;
@@ -78,7 +78,7 @@ function render() {
   for (const r of S) for (const c of S) {
     if (r.id === c.id) { cells.push({ r, c, diag: true }); continue; }
     if (!comparable(r.id, c.id)) { cells.push({ r, c, nc: true }); continue; }
-    const a = aggregate(c.id, state.metric, seeds, r.id);
+    const a = aggregateRuns(c.id, state.metric, seeds, r.id);
     const f = isSuccess() ? flips(r.id, c.id, seeds) : null;  // only the outcome is tested; costs are described
     cells.push({ r, c, v: a.v, lo: a.lo, hi: a.hi, n: a.n, f, sig: !!f && f.sig, na: a.v === null });
   }
@@ -93,16 +93,16 @@ function render() {
 
   d3.select("#pairControls .fritem").style("display", isSuccess() && !seeds ? null : "none");
   d3.select("#pairControls .dseg").selectAll("button").classed("on", (d) => d === state.dfocus);
-  d3.select("#pairControls .fam").attr("title", `exact McNemar test on the start states that flip, Benjamini–Hochberg corrected over the ${qValues().size} comparable pairs (false discovery rate 5 %)`);
+  d3.select("#pairControls .fam").attr("title", `all three runs of both schedules: exact sign-flip test on the start states (successes of the candidate minus the baseline's, 0–3 each), Benjamini–Hochberg corrected over the ${qValues().size} comparable pairs (false discovery rate 5 %)`);
   noteSel.html((state.blocked ? `<span class="moved">${state.blocked}</span> · ` : "") + (seeds
-    ? `Cell = ${isSuccess() ? "success" : Mt0.btn.toLowerCase()} difference on the <b>${seeds.size} start states selected in C</b> · <b>no frames</b>: the selection was made from these outcomes, so testing it again would be circular (Esc clears)`
-    : `${isSuccess() ? `Cell = candidate's success minus the baseline's on the same ${DATA.seeds.length} start states`
+    ? `Cell = ${isSuccess() ? "success" : Mt0.btn.toLowerCase()} difference (all three runs) on the <b>${seeds.size} start states selected in C</b> · <b>no frames</b>: the selection was made from these outcomes, so testing it again would be circular (Esc clears)`
+    : `${isSuccess() ? `Cell = candidate's success minus the baseline's on the same ${DATA.seeds.length} start states, all three runs of each`
       : `Cell = how much less (purple) or more (grey) the candidate pays: <b>${Mt0.label}</b> · no frames: costs are not tested`} · <b>click a cell</b> to compare · hatched: see the legend`));
   const { w, h } = size(root.node());
   svg.attr("width", w).attr("height", h);
   // the ranking strip takes the right side of the panel when there is room for it
   const SW = w >= 380 ? Math.max(132, Math.min(196, Math.floor(w * 0.36))) : 0;
-  const m = { l: 70, t: 50, r: 6 + SW, b: 4 };
+  const m = { l: 70, t: 60, r: 6 + SW, b: 4 };  // room above the cells for rotated labels such as "d0 h11"
   const gaps = 4 * (STRATEGIES.length - 1);
   const cs = Math.max(7, Math.floor(Math.min((w - m.l - m.r - gaps) / n, (h - m.t - m.b - gaps) / n)));
   m.l += Math.max(0, Math.floor((w - m.l - m.r - n * cs - gaps) / 2));  // centre the matrix in a wide panel
@@ -116,8 +116,8 @@ function render() {
   // strategy bands along both axes (hue = strategy, as in B's column headers)
   const groups = STRATEGIES.map((s) => ({ s, ids: S.filter((q) => q.s === s).map((q) => q.id) })).filter((g) => g.ids.length);
   svg.selectAll("g.cb").data(groups, (g) => g.s).join((en) => { const g = en.append("g").attr("class", "cb"); g.append("rect"); g.append("text"); return g; })
-    .call((g) => g.select("rect").attr("x", (d) => X(d.ids[0])).attr("y", m.t - 36).attr("width", (d) => d.ids.length * cs - 1).attr("height", 3).attr("fill", (d) => STRAT_COLOR[d.s]))
-    .call((g) => g.select("text").attr("x", (d) => X(d.ids[0])).attr("y", m.t - 38).attr("font-size", 10).attr("font-weight", 700).text((d) => ({ sync: "Sync", naive: "Naive", inpaint: "Inpaint" })[d.s]));
+    .call((g) => g.select("rect").attr("x", (d) => X(d.ids[0])).attr("y", m.t - 46).attr("width", (d) => d.ids.length * cs - 1).attr("height", 3).attr("fill", (d) => STRAT_COLOR[d.s]))
+    .call((g) => g.select("text").attr("x", (d) => X(d.ids[0])).attr("y", m.t - 48).attr("font-size", 10).attr("font-weight", 700).text((d) => ({ sync: "Sync", naive: "Naive", inpaint: "Inpaint" })[d.s]));
   svg.selectAll("g.rb").data(groups, (g) => g.s).join((en) => { const g = en.append("g").attr("class", "rb"); g.append("rect"); g.append("text"); return g; })
     .call((g) => g.select("rect").attr("x", m.l - 66).attr("y", (d) => Y(d.ids[0])).attr("width", 3).attr("height", (d) => d.ids.length * cs - 1).attr("fill", (d) => STRAT_COLOR[d.s]))
     .call((g) => g.select("text").attr("transform", (d) => `translate(${m.l - 54},${Y(d.ids[0]) + (d.ids.length * cs) / 2}) rotate(-90)`).attr("text-anchor", "middle")
@@ -162,10 +162,10 @@ function render() {
     const rel = q.f;
     const better = q.v * sign() > 0;
     showTip(ev, `<b>baseline</b> ${label(q.r.id)}<br><b>candidate</b> ${label(q.c.id)}<br>
-      ${Mt.label}: ${fmtMetric(state.metric, aggregate(q.r.id, state.metric, seeds).v)} → ${fmtMetric(state.metric, aggregate(q.c.id, state.metric, seeds).v)}
+      ${Mt.label}, all three runs: ${fmtMetric(state.metric, aggregateRuns(q.r.id, state.metric, seeds).v)} → ${fmtMetric(state.metric, aggregateRuns(q.c.id, state.metric, seeds).v)}
       (paired ${fmtMetric(state.metric, q.v, true)}${rel ? "" : `, 95 % interval ${fmtMetric(state.metric, q.lo, true)} … ${fmtMetric(state.metric, q.hi, true)}`})<br>
-      ${rel ? `on the same start states: <b>${rel.gain} rescued</b>, <b>${rel.loss} lost</b> of ${rel.n} (McNemar p ${rel.p < 0.001 ? "< 0.001" : `= ${rel.p.toFixed(3)}`}, corrected q ${rel.q < 0.001 ? "< 0.001" : `= ${rel.q.toFixed(3)}`}) <br>${rel.chance}<br>` : ""}
-      ${!rel ? "costs are described, not tested: only success has a test" : seeds ? "no test on a selection made from the outcomes" : q.sig ? `<b>${better ? "candidate better" : "candidate worse"}, unlikely to be chance</b> (FDR 5 %)` : `<b>not established</b> with ${rel.n} start states (q = ${rel.q.toFixed(2)} after correcting for ${qValues().size} comparisons)${rel.agree ? ` · the re-runs point the same way (${rel.agree})` : ""}`}<br><span class="k">click = compare this pair in all views</span>`);
+      ${rel ? `${testLine(rel)}<br><span class="k">run 0 alone: ${rel.gain} rescued, ${rel.loss} lost · ${rel.chance}</span><br>` : ""}
+      ${!rel ? "costs are described, not tested: only success has a test" : seeds ? "no test on a selection made from the outcomes" : q.sig ? `<b>${better ? "candidate better" : "candidate worse"}, unlikely to be chance</b> (FDR 5 %)` : `<b>not established</b> with ${rel.n} start states × 3 runs (q = ${rel.q.toFixed(2)} after correcting for ${qValues().size} comparisons)`}<br><span class="k">click = compare this pair in all views</span>`);
   }).on("mouseleave", hideTip)
     .on("click", (ev, q) => { if (!q.diag && !q.nc) { hideTip(); update({ ref: q.r.id, cand: q.c.id }); } });
 
@@ -175,7 +175,7 @@ function render() {
     .attr("x", (q) => X(q.c.id) - 2.5).attr("y", (q) => Y(q.r.id) - 2.5).attr("width", cs + 4).attr("height", cs + 4)
     .attr("fill", "none").attr("stroke", COLOR.cand).attr("stroke-width", 2.5).attr("rx", 2);
 
-  ranking(w - SW + 10, w - 4, m.t - 38, h - 4, SW > 0);
+  ranking(w - SW + 10, w - 4, m.t - 48, h - 4, SW > 0);
 
 
 }
@@ -235,9 +235,9 @@ function ranking(x0, x1, top, bottom, on) {
     .text("● run 0  ○ re-runs  | mean");
 }
 
-// Every comparable unordered pair of schedules (102 of the 210 for 21 schedules, see data.comparable) is one exact
-// McNemar test; the frames use Benjamini–Hochberg q-values over that family, so about 1 in 20 framed cells may be a false
-// discovery instead of 1 in 20 of all cells. Computed once per task on all start states.
+// Every comparable unordered pair of schedules (102 of the 210 for 21 schedules, see data.comparable) is one test on
+// all three runs (seedTest); the frames use Benjamini–Hochberg q-values over that family, so about 1 in 20 framed cells
+// may be a false discovery instead of 1 in 20 of all cells. Computed once per task on all start states.
 let qCache = { task: null, q: new Map() };
 function qValues() {
   if (qCache.task === DATA.task) return qCache.q;
@@ -245,8 +245,7 @@ function qValues() {
   const tests = [];
   for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
     if (!comparable(ids[i], ids[j])) continue;
-    const f = rawFlips(ids[i], ids[j], null);
-    tests.push({ k: pairKey(ids[i], ids[j]), p: mcnemar(f.gain, f.loss) });
+    tests.push({ k: pairKey(ids[i], ids[j]), p: seedTest(ids[i], ids[j], null).p });
   }
   tests.sort((a, b) => a.p - b.p);
   const m = tests.length, q = new Map();
@@ -260,7 +259,7 @@ const pairKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 // Test of one pair: rescued / lost start states, raw p, BH q. On a selection of start states made
 // in C (which is chosen by looking at outcomes) no test is claimed: sig = false.
 export function flips(r, c, seeds) {
-  const f = rawFlips(r, c, seeds);
+  const f = { ...rawFlips(r, c, seeds), ...seedTest(r, c, seeds) };
   const cmp = comparable(r, c);
   const q = cmp ? qValues().get(pairKey(r, c)) ?? 1 : null;
   return { ...f, q, comparable: cmp, sig: cmp && !seeds && q < 0.05 };
@@ -282,14 +281,38 @@ function rawFlips(r, c, seeds) {
   const f1 = (v) => (Number.isInteger(v) ? v : v.toFixed(1));
   const chance = fr === null || fc === null ? "no re-runs of these schedules yet"
     : `chance level: a plain re-run flips ${f1(fr)} start states of the baseline and ${f1(fc)} of the candidate${again.length ? ` · the same pair in the re-runs: <b>${again.join(", ")}</b> points` : ""}`;
-  return { gain, loss, n: S.length, chance, agree, p: mcnemar(gain, loss) };
+  return { gain, loss, n: S.length, chance, agree };
 }
 
-// exact two-sided McNemar test = binomial sign test on the discordant start states
-function mcnemar(g, l) {
-  const n = g + l;
-  if (!n) return 1;
-  let tail = 0, c = 1;  // c = C(n, i)
-  for (let i = 0; i <= Math.min(g, l); i++) { tail += c; c = (c * (n - i)) / (i + 1); }
-  return Math.min(1, (2 * tail) / 2 ** n);
+// The test uses all three runs. Per start state, k = successes of a schedule over its runs (0–3); the
+// difference k(candidate) − k(baseline) is one paired observation per start state, so the start state
+// stays the unit (its runs share the start state and are not independent). Under "no difference" the
+// sign of each start state's difference is a coin flip: the exact two-sided sign-flip (permutation)
+// test enumerates all 2^30 sign patterns through the distribution of their sum.
+function seedTest(r, c, seeds) {
+  const S = seeds ? [...seeds] : DATA.seeds;
+  const k = (id, s) => d3.sum([id, ...reruns(id)], (x) => DATA.ep.get(x)?.get(s)?.success ?? 0);
+  const nr = Math.min(1 + reruns(r).length, 1 + reruns(c).length);
+  const diffs = S.map((s) => k(c, s) - k(r, s));
+  const better = diffs.filter((v) => v > 0).length, worse = diffs.filter((v) => v < 0).length, net = d3.sum(diffs);
+  return { better, worse, net, nr, p: signFlip(diffs) };
+}
+function signFlip(diffs) {
+  let dist = new Map([[0, 1]]);
+  for (const d of diffs) {
+    if (!d) continue;
+    const nd = new Map();
+    for (const [s, n] of dist) for (const v of [s + d, s - d]) nd.set(v, (nd.get(v) || 0) + n);
+    dist = nd;
+  }
+  const obs = Math.abs(d3.sum(diffs)) - 1e-9;
+  let tail = 0, tot = 0;
+  for (const [s, n] of dist) { tot += n; if (Math.abs(s) >= obs) tail += n; }
+  return tail / tot;
+}
+// one line for tooltips: the result of the test on all three runs
+export function testLine(f) {
+  const pq = `sign-flip p ${f.p < 0.001 ? "< 0.001" : `= ${f.p.toFixed(3)}`}${f.q !== null && f.q !== undefined ? `, corrected q ${f.q < 0.001 ? "< 0.001" : `= ${f.q.toFixed(3)}`}` : ""}`;
+  const net = `net ${f.net > 0 ? "+" : f.net < 0 ? "−" : "±"}${Math.abs(f.net)} successes of ${f.nr * f.n} episodes`;
+  return `all ${f.nr} runs: candidate better in <b>${f.better}</b> start states, worse in <b>${f.worse}</b> (${net}${f.comparable === false ? "" : `; ${pq}`})`;
 }

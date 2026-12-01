@@ -113,6 +113,105 @@ def h_svg(eps):
     return "".join(o)
 
 
+def k3(ep, sid, seed):
+    """successes of a schedule in one start state over its three runs (0-3)"""
+    return sum(int(ep[sid + x][seed]["success"]) for x in ("", "_r1", "_r2"))
+
+
+def signflip(diffs):
+    """exact two-sided sign-flip (paired permutation) test on per-start-state differences"""
+    dist = {0: 1}
+    for d in diffs:
+        if not d:
+            continue
+        nd = {}
+        for s_, c in dist.items():
+            for v in (s_ + d, s_ - d):
+                nd[v] = nd.get(v, 0) + c
+        dist = nd
+    obs = abs(sum(diffs))
+    return sum(c for s_, c in dist.items() if abs(s_) >= obs) / sum(dist.values())
+
+
+def test3(ep, a, b):
+    """the test of view A: b vs. a over all three runs; (better, worse, net successes of 90, p)"""
+    diffs = [k3(ep, b, s) - k3(ep, a, s) for s in ep[a]]
+    return sum(d > 0 for d in diffs), sum(d < 0 for d in diffs), sum(diffs), signflip(diffs)
+
+
+def fdr3(ep):
+    """view A's frames: the three-run test + Benjamini-Hochberg over the comparable pairs"""
+    base = sorted(s for s in ep if s[-3:-1] != "_r")
+    pairs = [(a, b) for a, b in itertools.combinations(base, 2) if comparable(a, b)]
+    ps = [test3(ep, a, b)[3] for a, b in pairs]
+    m, order, q, run = len(ps), sorted(range(len(ps)), key=lambda i: ps[i]), [0.0] * len(ps), 1.0
+    for rank in range(m, 0, -1):
+        i = order[rank - 1]; run = min(run, ps[i] * m / rank); q[i] = run
+    return base, pairs, {pairs[i]: q[i] for i in range(m)}
+
+
+def three_run_tokens(eps):
+    """The findings, stated on all three runs (as A frames them); the build stops if a stated pattern fails."""
+    t = {}
+    sgn = lambda v: f"+{v}" if v > 0 else f"−{-v}" if v < 0 else "±0"
+    for task, P in (("pusht", "P"), ("catch", "C")):
+        ep = eps[task]
+        base, pairs, q = fdr3(ep)
+        Q = lambda a, b: q.get((a, b), q.get((b, a)))
+        sig = [p_ for p_ in pairs if q[p_] < 0.05]
+        t[f"{P}_NSIG3"] = len(sig)
+        t[f"{P}_NSIG0"] = sum(v < 0.05 for v in fdr(ep)[2].values())
+        t[f"{P}_UNFRAMED3"] = len(pairs) - len(sig)
+        net = lambda a, b: test3(ep, a, b)[2]
+        for h in HS:
+            for d in (2, 4):  # what latency costs sync
+                t[f"{P}_W{d}_{h}"], t[f"{P}_W{d}Q_{h}"] = sgn(net(f"sync_d0_h{h}", f"sync_d{d}_h{h}")), Q(f"sync_d0_h{h}", f"sync_d{d}_h{h}")
+            for c in ("naive", "inpaint"):  # async at d = 4 against no latency
+                t[f"{P}_{c[0].upper()}0_{h}"], t[f"{P}_{c[0].upper()}0Q_{h}"] = sgn(net(f"sync_d0_h{h}", f"{c}_d4_h{h}")), Q(f"sync_d0_h{h}", f"{c}_d4_h{h}")
+        # plans are equally old for every strategy at equal d and h
+        stale = {c: mean3(ep, f"{c}_d4_h4", "staleness_mean") for c in STRATS}
+        assert max(stale.values()) - min(stale.values()) < 0.1, stale
+        t[f"{P}_STALE44"] = f"{st.mean(stale.values()):.1f}"
+        # same latency and h, other strategy: framed pairs at h >= 8
+        same = [p_ for p_ in pairs if parse(p_[0])[1:] == parse(p_[1])[1:] and parse(p_[0])[2] >= 8 and parse(p_[0])[1] > 0]
+        t[f"{P}_SAME8_N"], t[f"{P}_SAME8_SIG"] = len(same), sum(q[p_] < 0.05 for p_ in same)
+        t[f"{P}_SIG_H4"] = sum(any(parse(x)[2] == 4 for x in p_) for p_ in sig)
+        # async below sync without latency (same h): which ones are framed
+        below = [p_ for p_ in pairs if any(x.startswith("sync_d0") for x in p_) and any(parse(x)[0] != "sync" for x in p_)
+                 and q[p_] < 0.05 and net(*sorted(p_, key=lambda x: not x.startswith("sync_d0"))) < 0]
+        t[f"{P}_BELOW"] = [next(x for x in p_ if not x.startswith("sync_d0")) for p_ in below]
+        # naive vs. inpaint (mean of three runs) at every latency > 0 and h
+        t[f"{P}_NGEI"] = sum(mean3(ep, f"naive_d{d}_h{h}") >= mean3(ep, f"inpaint_d{d}_h{h}") for d in (2, 4) for h in HS)
+        t[f"{P}_NI_SIG"] = sum(Q(f"naive_d{d}_h{h}", f"inpaint_d{d}_h{h}") < 0.05 for d in (2, 4) for h in HS)
+        t[f"{P}_NI44"], t[f"{P}_NI44Q"] = sgn(net("naive_d4_h4", "inpaint_d4_h4")), Q("naive_d4_h4", "inpaint_d4_h4")
+        # the waiting cost per run (run 0, re-run 1, re-run 2) at h = 8
+        t[f"{P}_W8_RUNS"] = [round(100 * (sum(int(r["success"]) for r in ep[f"sync_d4_h8{x}"].values()) - sum(int(r["success"]) for r in ep[f"sync_d0_h8{x}"].values())) / 30) for x in ("", "_r1", "_r2")]
+        t[f"{P}_W8_R0"] = flips(ep, "sync_d0_h8", "sync_d4_h8")
+        t[f"{P}_I0_4"], t[f"{P}_I0Q_4"] = sgn(net("sync_d0_h4", "inpaint_d4_h4")), Q("sync_d0_h4", "inpaint_d4_h4")
+    f2 = lambda v: f"{v:.3f}" if v >= 0.001 else "< 0.001"
+    # --- the patterns the text states ---
+    P_, C_ = (lambda k: t["P_" + k]), (lambda k: t["C_" + k])
+    assert P_("W4Q_8") < 0.05 and P_("W4Q_11") < 0.05 and P_("W4Q_4") >= 0.05, "PushT: sync's latency cost at h 8, 11 (not 4)"
+    assert all(P_(f"{c}0_{h}").startswith("−") for c in "NI" for h in (8, 11)), "PushT: async d4 below sync d0 at h >= 8"
+    assert P_("I0Q_11") < 0.05 and P_("I0Q_8") >= 0.05 and P_("N0Q_8") >= 0.05 and P_("N0Q_11") >= 0.05 and P_("SAME8_SIG") == 0, "PushT: inpaint d4 h11 below sync d0; strategies alike at h >= 8"
+    assert all(C_(f"W4Q_{h}") < 0.05 for h in HS) and C_("W2Q_4") < 0.05 and C_("W2Q_8") < 0.05, "Catch: sync's latency cost"
+    assert all(C_(f"N0Q_{h}") >= 0.05 for h in HS), "Catch: naive d4 not distinguishable from sync d0"
+    assert C_("BELOW") and all(x.startswith("inpaint") for x in C_("BELOW")), C_("BELOW")
+    assert C_("NGEI") == 6, "Catch: naive >= inpaint in every setting with latency"
+    assert C_("NI_SIG") == 0, "Catch: no naive-inpaint pair framed"
+    assert P_("W2Q_11") < 0.05 and P_("W2Q_4") >= 0.05 and P_("W2Q_8") >= 0.05, "PushT: 200 ms costs sync only at h 11"
+    assert P_("NI44Q") < 0.05 and P_("I0Q_4") < 0.05, "PushT h4: inpaint beats naive and sync d0"
+    assert all(v < 0 for v in P_("W8_RUNS")) and P_("W8_R0")[0] < P_("W8_R0")[1], "PushT: sync d0 -> d4 h8 lower in every run"
+    for k in list(t):
+        if k.endswith(tuple(f"Q_{h}" for h in HS)) or k.endswith("Q"):
+            t[k] = f2(t[k])
+    t["C_BELOW_TXT"] = ", ".join(f"d{parse(x)[1]} h{parse(x)[2]}" for x in t["C_BELOW"])
+    t["C_BELOW_N"] = len(t["C_BELOW"])
+    t["P_W8_RUNS_TXT"] = ", ".join(sgn(v) for v in t["P_W8_RUNS"])
+    t["P_W8_G0"], t["P_W8_L0"] = t["P_W8_R0"]
+    return t
+
+
 def report_tokens():
     """Every number quoted in the report's findings, computed from the data files."""
     t, eps = {}, {k: load(k) for k in TASK_CSV}
@@ -159,8 +258,6 @@ def report_tokens():
     t["P_SL_RA"], t["P_SL_RB"] = r0(a_), r0(b_)
     t["P_G_I0"], t["P_L_I0"] = flips(ep, "sync_d0_h4", "inpaint_d4_h4")
     i0 = qq.get(("inpaint_d4_h4", "sync_d0_h4"), qq.get(("sync_d0_h4", "inpaint_d4_h4")))
-    assert t["P_SYNCLAT_SIG"] == 0, "Finding 1: a latency step of sync is framed in PushT"
-    assert i0 < 0.05, "Finding 1: inpaint d4 h4 vs. sync d0 h4 is not framed"
     t["N_EP0"] = f"{sum(r['replicate'] == '0' for e in eps.values() for s in e.values() for r in s.values()):,}"
     # PushT seed 1017: naive d4 h4 (fails) vs. inpaint d4 h4 (succeeds)
     run = lambda task, sid, seed: next(e for e in json.load(open(TASK_RUNS[task] / f"{sid}.json"))["episodes"] if e["seed"] == seed)
@@ -226,12 +323,10 @@ def report_tokens():
         t[f"{P}_SYNC2_RANGE"] = rng_([f"sync_d2_h{h}" for h in HS])
         t[f"{P}_ASYNC2_RANGE"] = rng_([f"{c}_d2_h{h}" for c in ("naive", "inpaint") for h in HS])
     # the sentences in the report state these as facts: stop the build if the data say otherwise
-    assert t["P_SIG_H4"] == t["P_NSIG"], "PushT: a framed pair without an h = 4 schedule"
-    assert t["C_SIG_SYNCD4_WORSE"] == t["C_NSIG"], "Catch: a framed pair where sync d = 4 is not the worse side"
     assert t["P_NCMP"] == t["C_NCMP"] and t["P_NPAIRS"] == t["C_NPAIRS"]
     assert t["F5_ALL_LEFT"] == "all"
-    assert t["C_D2_NSIG"] == 0 and t["P_D2_SIG_H4"] == t["P_D2_NSIG"], "the Outcome paragraph on the 200 ms budget"
     t["H_SVG"] = h_svg(eps)
+    t.update(three_run_tokens(eps))
     return t
 
 

@@ -69,7 +69,7 @@ Checked on 2026-10-28 against the proposal slides; implementation items re-check
 | Proposal ZIP, files at the ZIP root | ✅ | `proposal_submission.zip` → `slides.pdf` |
 | Implementation: `report.pdf` (name, theme, demo link, screenshots, AI disclosure), Korean or English, ≤ 5 pages | ✅ | `scripts/build_report.py` prints `report.pdf pages = 5 (PASS <= 5)`; English |
 | `src/` and `image.png` | ✅ | `image.png` is a full-interface screenshot (3200 × 1880) |
-| Final ZIP, files at the ZIP root | ✅ | `final_submission.zip` → `report.pdf`, `image.png`, `src/…` (60 files, 8.7 MB) |
+| Final ZIP, files at the ZIP root | ✅ | `final_submission.zip` → `report.pdf`, `image.png`, `src/…` (60 files, 9.1 MB) |
 | Presentation slides in English | ✅ | `slides.pdf` is English; the final presentation can use the live demo |
 
 **Unmet items: none.**

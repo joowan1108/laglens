@@ -3,12 +3,13 @@
 // one line per strategy × horizon (hue + shape = strategy, solid = h 4, dashed = h 8, dash-dot = h 11). y = each schedule's success minus the baseline's on the same start states (paired), so
 // 0 is the baseline and choosing another baseline in A moves the zero line and re-tests every point.
 // The scale spans exactly 0–100 % success, so the curve shapes read as absolute latency response.
-// Small hollow marks = the same schedule simply run again (its re-runs), joined by a thin line: the
-// spread that chance alone produces. Filled = unlikely to be chance (exact McNemar, FDR 5 %).
+// The symbol = mean of the schedule's three runs (as in A); small hollow marks = each of the three runs,
+// joined by a thin line: the spread that chance alone produces. Filled = unlikely to be chance (the
+// three-run test of A, FDR 5 %).
 import { state, update, bus } from "../state.js";
-import { DATA, STRATEGIES, STRAT_LABEL, LATENCIES, HORIZONS, label, aggregate, missingReason, reruns, whyNot, defined } from "../data.js";
+import { DATA, STRATEGIES, STRAT_LABEL, LATENCIES, HORIZONS, label, aggregate, aggregateRuns, missingReason, reruns, whyNot, defined } from "../data.js";
 import { COLOR, STRAT_COLOR, STRAT_SYMBOL, METRICS, fmtMetric, showTip, hideTip, size, NA_JUMP } from "../util.js";
-import { flips } from "./pairs.js";
+import { flips, testLine } from "./pairs.js";
 
 let root, svg, noteSel, hoverStrat = null;
 // what each strategy does while the policy computes the next chunk (legend hover)
@@ -33,7 +34,7 @@ export function initResponse() {
   }
   lg.append("span").attr("class", "li").attr("title", "execution horizon h: how many actions of each chunk are executed before switching to the next chunk")
     .html(['', '5 3', '9 2 2 2'].map((da, k) => `<svg width="13" height="8"><line x1="0" x2="13" y1="4" y2="4" stroke="#555" stroke-width="2"${da ? ` stroke-dasharray="${da}"` : ""}/></svg>h${HORIZONS[k]}`).join(" "));
-  lg.append("span").attr("class", "li muted").attr("title", "every schedule was run two more times from the same start states (only the sampling noise of the policy differs): the spread of the three results is what chance alone does").html('<svg width="10" height="16"><line x1="5" x2="5" y1="2" y2="14" stroke="#777" stroke-width="1"/><circle cx="5" cy="3" r="2.2" fill="#fff" stroke="#777"/><circle cx="5" cy="12" r="2.2" fill="#fff" stroke="#777"/></svg>re-run');
+  lg.append("span").attr("class", "li muted").attr("title", "every schedule was run two more times from the same start states (only the sampling noise of the policy differs): the spread of the three results is what chance alone does").html('<svg width="10" height="16"><line x1="5" x2="5" y1="2" y2="14" stroke="#777" stroke-width="1"/><circle cx="5" cy="3" r="2.2" fill="#fff" stroke="#777"/><circle cx="5" cy="12" r="2.2" fill="#fff" stroke="#777"/></svg>each run');
   root = d3.select("#response");
   svg = root.append("svg");
   noteSel = d3.select("#responseNote");
@@ -46,14 +47,14 @@ export function initResponse() {
 function points() {
   const out = [];
   for (const s of DATA.schedules) {
-    const a = aggregate(s.schedule, state.metric, state.brushed);
+    const a = aggregateRuns(s.schedule, state.metric, state.brushed);
     if (!a || a.v === null) continue;
     const self = s.schedule === state.ref;
-    const dl = self ? { v: 0, lo: 0, hi: 0 } : aggregate(s.schedule, state.metric, state.brushed, state.ref);
+    const dl = self ? { v: 0, lo: 0, hi: 0 } : aggregateRuns(s.schedule, state.metric, state.brushed, state.ref);
     if (dl.v === null) continue;
     const f = self || !isS() ? null : flips(state.ref, s.schedule, state.brushed);  // only the outcome is tested
-    // its plain re-runs on the same scale: their success minus the baseline's (run 0)
-    const re = reruns(s.schedule).map((k) => aggregate(k, state.metric, state.brushed).v).filter((v) => v !== null);
+    // each of its three runs on the same scale: that run's value minus the baseline's mean
+    const re = [s.schedule, ...reruns(s.schedule)].map((k) => aggregate(k, state.metric, state.brushed).v).filter((v) => v !== null);
     out.push({ id: s.schedule, strat: s.strategy, d: s.latency, h: s.horizon, abs: a.v, n: a.n,
       v: dl.v, re, reAbs: re, f, sig: isS() && !!f && f.sig, nt: !!f && !f.comparable });
   }
@@ -80,18 +81,18 @@ function render() {
     return;
   }
   const naIds = DATA.schedules.filter((q) => !q.replicate && !defined(q.schedule, state.metric)).map((q) => q.schedule);
-  const base = aggregate(state.ref, state.metric, state.brushed)?.v ?? 0;
+  const base = aggregateRuns(state.ref, state.metric, state.brushed)?.v ?? 0;
   const Mt = METRICS[state.metric], what = isS() ? "success" : Mt.btn.toLowerCase();
   for (const p of pts) p.re = p.reAbs.map((v) => v - base);
   noteSel.html(state.brushed
     ? `${isS() ? "Success" : Mt.btn} minus the baseline's on the <b>${n} start states selected in C</b> (Esc clears)${isS() ? " · nothing filled: the selection was made from the outcomes" : ""}`
-    : `Point = that schedule's ${what} minus the baseline's on the same ${n} start states · ${isS() ? "filled = unlikely to be chance (FDR 5 %) · dashed outline = not compared with this baseline" : `<b>${Mt.label}</b>: higher = pays more (costs are described, not tested, so nothing is filled)`} · small hollow = the same schedule run again · click = candidate, shift-click = baseline${naIds.length ? ` · <b>n/a</b> (no point) for ${naIds.map(label).join(", ")}: ${NA_JUMP}` : ""}`);
+    : `Point = that schedule's ${what} minus the baseline's on the same ${n} start states (mean of three runs) · ${isS() ? "filled = unlikely to be chance (FDR 5 %) · dashed outline = not compared with this baseline" : `<b>${Mt.label}</b>: higher = pays more (costs are described, not tested, so nothing is filled)`} · small hollow = each of its three runs · click = candidate, shift-click = baseline${naIds.length ? ` · <b>n/a</b> (no point) for ${naIds.map(label).join(", ")}: ${NA_JUMP}` : ""}`);
   const m = { l: 40, r: 30, t: 10, b: 34 };
   const x = d3.scaleLinear().domain([-0.45, LATENCIES[LATENCIES.length - 1] + 0.45]).range([m.l, w - m.r]);
   // the scale covers exactly 0 … 100 % success, shifted so that the baseline sits at 0
   // costs have no natural range: the scale spans what the schedules and their re-runs reach
   const all = pts.flatMap((p) => [p.v, ...p.re]), pad = (d3.max(all) - d3.min(all)) * 0.08 || 1;
-  const y = d3.scaleLinear().domain(isS() ? [-base, 1 - base] : [Math.min(0, d3.min(all)) - pad, Math.max(0, d3.max(all)) + pad]).range([h - m.b, m.t]);
+  const y = d3.scaleLinear().domain(isS() ? [Math.min(-base, d3.min(all)), Math.max(1 - base, d3.max(all))] : [Math.min(0, d3.min(all)) - pad, Math.max(0, d3.max(all)) + pad]).range([h - m.b, m.t]);
   const ticks = isS() ? d3.range(-10, 11).map((k) => k * 0.2).filter((v) => v >= -base - 1e-9 && v <= 1 - base + 1e-9) : y.ticks(6);
 
   svg.selectAll("rect.pbg").data([0]).join("rect").attr("class", "pbg").attr("x", m.l).attr("y", m.t)
@@ -140,7 +141,7 @@ function render() {
     .call((q) => q.select(".main").attr("d", (l) => line(l.ps)).attr("fill", "none").attr("stroke", (l) => STRAT_COLOR[l.s])
       .attr("stroke-width", (l) => (pairKeys.has(l.k) ? 2.4 : 1.6)).attr("stroke-dasharray", (l) => DASH[l.hz]))
     // the strong series say which horizon they are at their right end
-    .call((q) => q.select(".end").attr("x", (l) => lx(l.ps[l.ps.length - 1]) + 7).attr("y", (l) => y(l.ps[l.ps.length - 1].v) + 3.5)
+    .call((q) => q.select(".end").attr("x", (l) => lx(l.ps[l.ps.length - 1]) + ([state.ref, state.cand].includes(l.ps[l.ps.length - 1].id) ? 12 : 7)).attr("y", (l) => y(l.ps[l.ps.length - 1].v) + 3.5)
       .attr("font-size", 9.5).attr("font-weight", 700).attr("fill", COLOR.ink).attr("stroke", "#fafafb").attr("stroke-width", 3).attr("paint-order", "stroke")
       .text((l) => (pairKeys.has(l.k) ? `h${l.hz}` : "")));
 
@@ -149,7 +150,7 @@ function render() {
     q.append("line").attr("class", "ci"); q.append("g").attr("class", "re"); q.append("path").attr("class", "sym"); q.append("circle").attr("class", "hit");
     return q;
   }).attr("opacity", (p) => op(p.strat, key(p))).attr("transform", (p) => `translate(${px(p)},0)`);
-  // spread of the three runs of the same schedule (run 0 = the symbol, re-runs = small hollow circles)
+  // spread of the three runs of the same schedule (symbol = their mean, small hollow circles = each run)
   mk.select(".ci").attr("y1", (p) => y(Math.min(p.v, ...p.re))).attr("y2", (p) => y(Math.max(p.v, ...p.re))).attr("stroke", (p) => STRAT_COLOR[p.strat])
     .attr("stroke-width", 1).attr("stroke-opacity", 0.6);
   mk.select(".re").selectAll("circle").data((p) => p.re.map((v) => ({ v, strat: p.strat }))).join("circle")
@@ -221,10 +222,10 @@ function tipHtml(p) {
   if (p.id === state.ref) html += `<br><b>this is the baseline</b> (the zero line)`;
   else {
     html += `<br><span class="k">vs baseline:</span> <b>${pts100(p.v)} ${METRICS[state.metric].pct ? "points" : "px"}</b> <span class="k">on the same start states</span>`;
-    if (p.f && !p.f.comparable) html += `<br>${p.f.gain} rescued, ${p.f.loss} lost · <b>not tested</b>: ${whyNot(state.ref, p.id)} (read it along its own line; it cannot be chosen as candidate)`;
-    else if (p.f) html += `<br>${p.f.gain} rescued, ${p.f.loss} lost (McNemar p ${p.f.p < 0.001 ? "< 0.001" : `= ${p.f.p.toFixed(3)}`}, corrected q ${p.f.q < 0.001 ? "< 0.001" : `= ${p.f.q.toFixed(3)}`}) · <b>${state.brushed ? "no test on a selection made from the outcomes" : p.sig ? "unlikely to be chance" : `not established with ${p.f.n} start states`}</b>${!state.brushed && !p.sig && p.f.agree ? ` · the re-runs point the same way (${p.f.agree})` : ""}`;
+    if (p.f && !p.f.comparable) html += `<br>${testLine(p.f)} · <b>not tested</b>: ${whyNot(state.ref, p.id)} (read it along its own line; it cannot be chosen as candidate)`;
+    else if (p.f) html += `<br>${testLine(p.f)} · <b>${state.brushed ? "no test on a selection made from the outcomes" : p.sig ? "unlikely to be chance" : `not established with ${p.f.n} start states × ${p.f.nr} runs`}</b>`;
   }
-  if (p.reAbs.length) html += `<br><span class="k">the same schedule run again:</span> ${p.reAbs.map((v) => fmtMetric(state.metric, v)).join(", ")} <span class="k">(hollow marks)</span>`;
+  if (p.reAbs.length) html += `<br><span class="k">its three runs:</span> ${p.reAbs.map((v) => fmtMetric(state.metric, v)).join(", ")} <span class="k">(hollow marks)</span>`;
   if (p.strat !== "sync" && p.d === 0) html += `<br><span class="k">${missingReason(p.strat, 0, p.h)}</span>`;
   return `${html}<br><span class="k">click = candidate · shift-click = baseline</span>`;
 }

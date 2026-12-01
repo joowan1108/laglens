@@ -190,6 +190,21 @@ export function aggregate(id, metric, seeds, ref) {
   }
   return meanCI(vals);
 }
+// A and B use all three runs of a schedule (run 0 and its two re-runs): per start state the metric is
+// averaged over the runs, and with `ref` the paired difference schedule − ref per start state, with a
+// 95 % interval over the start states (the start state is the unit, its runs are not independent).
+// For success this is (successes of the candidate − successes of the baseline) / (3 × 30).
+export function aggregateRuns(id, metric, seeds, ref) {
+  const key = METRIC_EP[metric], S = seeds ? [...seeds] : DATA.seeds;
+  if (!DATA.ep.get(id) || (ref && !DATA.ep.get(ref))) return null;
+  const per = (x, s) => {
+    const v = [x, ...reruns(x)].map((k) => DATA.ep.get(k)?.get(s)?.[key]).filter((u) => u !== null && u !== undefined);
+    return v.length ? d3.mean(v) : null;
+  };
+  const vals = S.map((s) => [per(id, s), ref ? per(ref, s) : 0]).filter(([a, b]) => a !== null && b !== null).map(([a, b]) => a - b);
+  return meanCI(vals);
+}
+
 // false when every episode of the schedule lacks the metric (jump of async d4 h11, see util.NA_JUMP)
 export function defined(id, metric) {
   const A = DATA.ep.get(id), key = METRIC_EP[metric] ?? metric;

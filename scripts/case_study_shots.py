@@ -36,7 +36,7 @@ SHOTS = [
 log = {}
 with sync_playwright() as p:
     b = p.chromium.launch()
-    pg = b.new_page(viewport={"width": 1600, "height": 940}, device_scale_factor=2)
+    pg = b.new_page(viewport={"width": 1920, "height": 1080}, device_scale_factor=2)
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
     for name, q, sels, js in SHOTS:

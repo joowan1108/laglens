@@ -10,8 +10,8 @@ PASS  A latency filter keeps the d = 4 schedules plus the sync d0 reference (12 
 PASS  A prints the difference in the 96 comparable cells when there is room
 PASS  B shades my latency
 PASS  A back to all latencies
-framed ordered cells: 28
-PASS  A frames are corrected over the 102 comparable pairs (FDR): 28 framed ordered cells in PushT (14 pairs)
+framed ordered cells: 70
+PASS  A frames are corrected over the 102 comparable pairs (FDR): 70 framed ordered cells in PushT (35 pairs)
 PASS  A hatches the 108 pairs that are not compared (216 ordered cells), not clickable
 PASS  a pair with d = 0 is compared only at the same h
 PASS  a candidate that is not comparable with the baseline is refused, nothing is moved, and A says why
@@ -26,7 +26,7 @@ rendered marks: {'#response g.pm': 21, '#seedtable rect.c': 60, '#seedtable g.db
 PASS  all five views rendered (A matrix, B curves, C cells + dumbbells, D board, E tracks)
 PASS  B click sets candidate
 PASS  B shift-click sets reference
-PASS  B shows the re-runs of every schedule as small hollow marks
+PASS  B shows each of the three runs of every schedule as a small hollow mark (symbol = their mean)
 PASS  B tooltip gives the paired difference to the baseline
 PASS  B legend hover highlights one strategy
 PASS  C shows the cost the pair pays when the question is success (sync with latency: idle)
@@ -72,7 +72,7 @@ PASS  task switch loads Catch the ball
 PASS  Catch: D draws the ball and no T
 PASS  Catch: E shows the pusher–ball distance
 PASS  Catch: D cards give the distance to the ball
-PASS  Catch: B shows the two re-runs of every schedule as small hollow marks
+PASS  Catch: B shows the three runs of every schedule as small hollow marks
 PASS  Catch: C shows two narrow re-run cells per schedule and start state
 PASS  Catch: C marks start states whose outcome is not the same in all runs (≈) and counts the flips that come back
 PASS  task switch back to PushT (T-goal and T-block again, no ball)
