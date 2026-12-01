@@ -39,6 +39,33 @@ function keepComparable(patch, st) {
 const shortName = (id) => { const q = DATA.schedById.get(id); return `${STRAT_SHORT[q.strategy]} d${q.latency} h${q.horizon}`; };
 guards.push(keepComparable);
 
+// A shows one latency ("my latency"). Choosing another latency carries the pair over to it (same
+// strategies and h; sync d0 stays the no-latency reference), and choosing a pair at another latency
+// (in B, the ranking or a URL) moves A to that latency, so the compared pair is always in A's table.
+// A pair between d = 2 and d = 4 has no cell in A; A then says so.
+const latOf = (id) => DATA.schedById.get(id)?.latency;
+const atD = (id, d) => (latOf(id) === 0 ? id : id.replace(/_d\d+_/, `_d${d}_`));
+function pairLatency(ref, cand) {
+  const a = latOf(ref), b = latOf(cand);
+  if (a === b && a > 0) return a;
+  if (a === 0 && b > 0) return b;
+  if (b === 0 && a > 0) return a;
+  return null;  // across two latencies (or both d0)
+}
+function followLatency(patch, st) {
+  if ("dfocus" in patch && patch.dfocus !== null && !("ref" in patch) && !("cand" in patch)) {
+    const ref = atD(st.ref, patch.dfocus), cand = atD(st.cand, patch.dfocus);
+    if (pairLatency(st.ref, st.cand) !== null && DATA.schedById.has(ref) && DATA.schedById.has(cand) && comparable(ref, cand)) return { ...patch, ref, cand };
+    return patch;
+  }
+  if (("ref" in patch || "cand" in patch) && !("dfocus" in patch)) {
+    const d = pairLatency(patch.ref ?? st.ref, patch.cand ?? st.cand);
+    if (d !== null && d !== st.dfocus) return { ...patch, dfocus: d };
+  }
+  return patch;
+}
+guards.push(followLatency);
+
 
 // Switching the task reloads both data tables; the same schedule ids exist in both tasks, so the
 // compared pair is kept and the views re-render because "task" changed.
@@ -175,6 +202,8 @@ function applyParams() {
     const tries = [atLatency(state.cand, r.latency), `${c.strategy}_d${c.latency}_h${r.horizon}`, DEFAULTS.cand];
     state.cand = tries.find((id) => DATA.schedById.has(id) && comparable(state.ref, id)) ?? state.ref;
   }
+  // without an explicit d, A opens at the latency of the linked pair
+  if (!["2", "4"].includes(p.get("d"))) state.dfocus = pairLatency(state.ref, state.cand) ?? state.dfocus;
 }
 
 async function main() {

@@ -14,6 +14,9 @@ PASS  B names my latency on its axis, without a shaded band
 framed cells: 14
 PASS  A frames are corrected over all 102 compared pairs (FDR): 14 of the shown pairs at d = 4 framed in PushT, recomputed independently
 PASS  choosing d = 2 shows only d = 2 (its 45 pairs), with its frames
+PASS  choosing d = 2 carries the pair over (same strategies and h) and marks it, without a notice
+PASS  a pair at another latency (here d0 → d4) moves A to that latency
+PASS  a pair across two latencies (d2 → d4) has no cell in A, and A says so
 PASS  a pair across latencies keeps strategy and h, and d = 0 is compared only at the same h
 PASS  a candidate that is not comparable with the baseline is refused, nothing is moved, and A says why
 PASS  the header has no pair controls: no menus, no name chips, no swap (the pair is chosen in A)

@@ -97,7 +97,8 @@ function render() {
   const cur = cells.find((q) => (q.r === state.ref && q.c === state.cand) || (q.r === state.cand && q.c === state.ref));
   const flipped = cur && cur.r === state.cand;
   // the note is complete before the panel is measured, so a longer note shrinks the cells instead of covering them
-  const away = cur ? "" : `<span class="moved">the compared pair (<b>${label(state.ref)}</b> → <b>${label(state.cand)}</b>, shown in B–E) is not in this table at d = ${D}: click a cell to compare a pair here</span> · `;
+  // only a pair across two latencies (d = 2 → 4) has no cell here: A shows one latency at a time
+  const away = cur ? "" : `<span class="moved">the compared pair spans two latencies (${label(state.ref)} → ${label(state.cand)}): A shows one latency at a time, B shows the pair</span> · `;
   noteSel.html(away + (state.blocked ? `<span class="moved">${state.blocked}</span> · ` : "") + (flipped ? `<span class="moved">the pair is swapped: its cell shows ${label(state.cand)} − ${label(state.ref)}, the other way round</span> · ` : "") + (seeds
     ? `Cell = ${isSuccess() ? "success" : Mt0.btn.toLowerCase()} difference (all three runs) on the <b>${seeds.size} start states selected in C</b> · <b>no frames</b>: the selection was made from these outcomes, so testing it again would be circular (Esc clears)`
     : `${isSuccess() ? `Cell = candidate's success minus the baseline's on the same ${DATA.seeds.length} start states, all three runs of each`

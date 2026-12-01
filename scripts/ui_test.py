@@ -116,6 +116,13 @@ with sync_playwright() as p:
     pg.click("#pairControls .dseg button:has-text('d = 2')"); pg.wait_for_timeout(300)
     shown2 = pg.evaluate("[...document.querySelectorAll('#pairs rect.pc')].map(r=>{const q=d3.select(r).datum(); return [q.r,q.c]})")
     ok("choosing d = 2 shows only d = 2 (its 45 pairs), with its frames", {frozenset(x) for x in shown2} == SHOWN(2) and pg.evaluate(FRAMES) == len(SIG & SHOWN(2)))
+    ok("choosing d = 2 carries the pair over (same strategies and h) and marks it, without a notice",
+       S("ref").split("_")[1] in ("d0", "d2") and S("cand").split("_")[1] == "d2" and pg.locator("#pairs rect.cur").count() == 1 and "spans two latencies" not in pg.inner_text("#pairNote"))
+    pg.evaluate("window.LagLens.update({ref:'sync_d0_h8', cand:'naive_d4_h8'})"); pg.wait_for_timeout(200)
+    ok("a pair at another latency (here d0 → d4) moves A to that latency", S("dfocus") == 4 and pg.locator("#pairs rect.cur").count() == 1)
+    pg.evaluate("window.LagLens.update({ref:'sync_d2_h8', cand:'sync_d4_h8'})"); pg.wait_for_timeout(200)
+    ok("a pair across two latencies (d2 → d4) has no cell in A, and A says so", pg.locator("#pairs rect.cur").count() == 0 and "spans two latencies" in pg.inner_text("#pairNote"))
+    pg.evaluate("window.LagLens.update({ref:'sync_d4_h8', cand:'naive_d4_h8'})"); pg.wait_for_timeout(200)
     pg.click("#pairControls .dseg button:has-text('d = 4')"); pg.wait_for_timeout(300)
     ok("a pair across latencies keeps strategy and h, and d = 0 is compared only at the same h", pg.evaluate("""(()=>{const c=[...document.querySelectorAll('#pairs rect.pc')].map(r=>d3.select(r).datum());
       const P=(i)=>i.split('_'); return c.every(q=>{const a=P(q.r), b=P(q.c); return a[1]===b[1] || (a[2]===b[2] && (a[0]===b[0] || a[1]==='d0'))});})()"""))
