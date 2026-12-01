@@ -3,16 +3,17 @@ PASS  guide is a step-by-step tour that highlights each view (7 steps)
 PASS  guide closes
 PASS  the header names the compared pair with role and strategy
 PASS  A pair overview and B latency response are shown together
-PASS  A draws each of the 102 compared pairs exactly once: no diagonal, no mirrored cells, no hatched pairs
-PASS  A is two same-latency triangles (36 + 36), a latency-cost grid (27) and a d = 0 triangle (3)
+PASS  A shows only my latency (d = 4): its 45 pairs, each exactly once, no diagonal, no mirrored cells, no hatched pairs
+PASS  A is the triangle at d = 4 (36) and the column against no latency (9)
 PASS  pair overview frames pairs whose paired difference is unlikely to be chance
 PASS  pair overview tooltip gives rescued / lost start states and the chance level
 PASS  clicking a cell sets baseline (column) and candidate (row)
 PASS  the selected pair is marked in the overview
 PASS  A prints the difference in every cell when the cells are large enough, else in none
 PASS  B names my latency on its axis, without a shaded band
-framed cells: 35
-PASS  A frames are corrected over the 102 compared pairs (FDR): 35 framed pairs in PushT, recomputed independently
+framed cells: 14
+PASS  A frames are corrected over all 102 compared pairs (FDR): 14 of the shown pairs at d = 4 framed in PushT, recomputed independently
+PASS  choosing d = 2 shows only d = 2 (its 45 pairs), with its frames
 PASS  a pair across latencies keeps strategy and h, and d = 0 is compared only at the same h
 PASS  a candidate that is not comparable with the baseline is refused, nothing is moved, and A says why
 PASS  the header has no pair controls: no menus, no name chips, no swap (the pair is chosen in A)
@@ -22,7 +23,7 @@ PASS  B draws only the baseline's and the candidate's series (their strategy and
 PASS  B puts the baseline chosen in A on the zero line
 PASS  a latency-cost cell sets the lower latency as baseline, and B's values change with it
 PASS  B marks the candidate's distance to the baseline
-rendered marks: {'#response g.pm': 5, '#seedtable rect.c': 60, '#seedtable g.db, #seedtable text.dconst': 30, '#workspace g.wp': 2, '#pairs rect.pc': 102, '#timeline .bars rect': 37, '#timeline .think rect': 37}
+rendered marks: {'#response g.pm': 5, '#seedtable rect.c': 60, '#seedtable g.db, #seedtable text.dconst': 30, '#workspace g.wp': 2, '#pairs rect.pc': 45, '#timeline .bars rect': 37, '#timeline .think rect': 37}
 PASS  all five views rendered (A matrix, B curves, C cells + dumbbells, D board, E tracks)
 PASS  B click sets candidate
 PASS  B shift-click sets reference

@@ -37,15 +37,18 @@ def expected_frames(csv_path):
             dist = nd
         obs = abs(sum(diffs))
         return sum(c for s_, c in dist.items() if abs(s_) >= obs) / sum(dist.values())
-    ps = []
+    tests = []
     for a, b in itertools.combinations(sorted(k), 2):
         if not comp(a, b): continue
-        ps.append(signflip([k[b][s] - k[a][s] for s in k[a]]))
-    ps.sort(); m = len(ps); q = [0.0] * m; run = 1.0
-    for i in range(m - 1, -1, -1): run = min(run, ps[i] * m / (i + 1)); q[i] = run
-    return sum(x < 0.05 for x in q), m
+        tests.append(((a, b), signflip([k[b][s] - k[a][s] for s in k[a]])))
+    tests.sort(key=lambda t: t[1]); m = len(tests); q = [0.0] * m; run = 1.0
+    for i in range(m - 1, -1, -1): run = min(run, tests[i][1] * m / (i + 1)); q[i] = run
+    return {frozenset(tests[i][0]) for i in range(m) if q[i] < 0.05}, m
 
-NFR, NCMP = expected_frames(ROOT / "src" / "data" / "episodes.csv")
+SIG, NCMP = expected_frames(ROOT / "src" / "data" / "episodes.csv")
+# A at my latency d shows the pairs at d (36) and each schedule at d against sync d0 at the same h (9)
+SHOWN = lambda d: {frozenset((f"{c}_d{d}_h{h}", f"{e}_d{d}_h{g}")) for c in ("sync", "naive", "inpaint") for e in ("sync", "naive", "inpaint") for h in (4, 8, 11) for g in (4, 8, 11) if (c, h) != (e, g)} | {frozenset((f"sync_d0_h{h}", f"{c}_d{d}_h{h}")) for c in ("sync", "naive", "inpaint") for h in (4, 8, 11)}
+NFR = len(SIG & SHOWN(4))
 import json as _json
 _SCH = [x for x in _json.load(open(ROOT / "src" / "data" / "schedules.json")) if not x["replicate"]]
 N_P = len(_SCH)  # PushT schedules
@@ -89,10 +92,11 @@ with sync_playwright() as p:
     npc = pg.locator("#pairs rect.pc").count()
     uniq = pg.evaluate("new Set([...document.querySelectorAll('#pairs rect.pc')].map(r=>{const q=d3.select(r).datum(); return [q.r,q.c].sort().join('|')})).size")
     selfp = pg.evaluate("[...document.querySelectorAll('#pairs rect.pc')].filter(r=>{const q=d3.select(r).datum(); return q.r===q.c}).length")
-    ok(f"A draws each of the {NCMP} compared pairs exactly once: no diagonal, no mirrored cells, no hatched pairs", npc == NCMP and uniq == NCMP and selfp == 0
-       and pg.locator("#pairs rect.pc[fill^='url']").count() == 0)
+    shown = pg.evaluate("[...document.querySelectorAll('#pairs rect.pc')].map(r=>{const q=d3.select(r).datum(); return [q.r,q.c]})")
+    ok("A shows only my latency (d = 4): its 45 pairs, each exactly once, no diagonal, no mirrored cells, no hatched pairs",
+       npc == 45 and uniq == 45 and selfp == 0 and {frozenset(x) for x in shown} == SHOWN(4) and pg.locator("#pairs rect.pc[fill^='url']").count() == 0)
     blocks = pg.evaluate("[...document.querySelectorAll('#pairs rect.pc')].reduce((a,r)=>{const b=d3.select(r).datum().block; a[b]=(a[b]||0)+1; return a},{})")
-    ok("A is two same-latency triangles (36 + 36), a latency-cost grid (27) and a d = 0 triangle (3)", blocks == {"d4": 36, "d2": 36, "lat": 27, "d0": 3})
+    ok("A is the triangle at d = 4 (36) and the column against no latency (9)", blocks == {"tri": 36, "vs0": 9})
     ok("pair overview frames pairs whose paired difference is unlikely to be chance", pg.evaluate(FRAMES) > 0)
     cell = pg.evaluate("""(()=>{const c=[...document.querySelectorAll('#pairs rect.pc')].map(r=>d3.select(r).datum())
       .findIndex(q=>q.r==='sync_d4_h8' && q.c==='naive_d4_h8'); return c;})()""")
@@ -103,12 +107,16 @@ with sync_playwright() as p:
     ok("clicking a cell sets baseline (column) and candidate (row)", S("ref") == "sync_d4_h8" and S("cand") == "naive_d4_h8")
     ok("the selected pair is marked in the overview", pg.locator("#pairs rect.cur").count() == 1)
     pg.set_viewport_size({"width": 1920, "height": 1080}); pg.wait_for_timeout(500)
-    ok("A prints the difference in every cell when the cells are large enough, else in none", pg.locator("#pairs text.pv").count() in (0, NCMP))
+    ok("A prints the difference in every cell when the cells are large enough, else in none", pg.locator("#pairs text.pv").count() in (0, 45))
     pg.set_viewport_size({"width": 1600, "height": 940}); pg.wait_for_timeout(500)
     ok("B names my latency on its axis, without a shaded band", pg.locator("#response rect.dband").count() == 0 and "my latency" in pg.inner_text("#response"))
     nfr = pg.evaluate(FRAMES)
     log.append(f"framed cells: {nfr}")
-    ok(f"A frames are corrected over the {NCMP} compared pairs (FDR): {NFR} framed pairs in PushT, recomputed independently", nfr == NFR)
+    ok(f"A frames are corrected over all {NCMP} compared pairs (FDR): {NFR} of the shown pairs at d = 4 framed in PushT, recomputed independently", nfr == NFR)
+    pg.click("#pairControls .dseg button:has-text('d = 2')"); pg.wait_for_timeout(300)
+    shown2 = pg.evaluate("[...document.querySelectorAll('#pairs rect.pc')].map(r=>{const q=d3.select(r).datum(); return [q.r,q.c]})")
+    ok("choosing d = 2 shows only d = 2 (its 45 pairs), with its frames", {frozenset(x) for x in shown2} == SHOWN(2) and pg.evaluate(FRAMES) == len(SIG & SHOWN(2)))
+    pg.click("#pairControls .dseg button:has-text('d = 4')"); pg.wait_for_timeout(300)
     ok("a pair across latencies keeps strategy and h, and d = 0 is compared only at the same h", pg.evaluate("""(()=>{const c=[...document.querySelectorAll('#pairs rect.pc')].map(r=>d3.select(r).datum());
       const P=(i)=>i.split('_'); return c.every(q=>{const a=P(q.r), b=P(q.c); return a[1]===b[1] || (a[2]===b[2] && (a[0]===b[0] || a[1]==='d0'))});})()"""))
     pg.evaluate("window.LagLens.update({ref:'sync_d2_h4', cand:'inpaint_d2_h4'})"); pg.evaluate("window.LagLens.update({cand:'inpaint_d4_h8'})"); pg.wait_for_timeout(200)
