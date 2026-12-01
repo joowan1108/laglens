@@ -1,6 +1,7 @@
 // View B: latency response relative to the baseline chosen in A, in one plot so that baseline and
 // candidate are always in the same frame: x = inference latency d (true spacing, 100 ms per step),
-// one line per strategy × horizon (hue + shape = strategy, solid = h 4, dashed = h 8, dash-dot = h 11). y = each schedule's success minus the baseline's on the same start states (paired), so
+// the two series (strategy × horizon) that hold the baseline and the candidate are drawn as lines
+// (hue + shape = strategy, solid = h 4, dashed = h 8, dash-dot = h 11); the other schedules are faint points. y = each schedule's success minus the baseline's on the same start states (paired), so
 // 0 is the baseline and choosing another baseline in A moves the zero line and re-tests every point.
 // The scale spans exactly 0–100 % success, so the curve shapes read as absolute latency response.
 // The symbol = mean of the schedule's three runs (as in A); small hollow marks = each of the three runs,
@@ -86,7 +87,7 @@ function render() {
   for (const p of pts) p.re = p.reAbs.map((v) => v - base);
   noteSel.html(state.brushed
     ? `${isS() ? "Success" : Mt.btn} on the <b>${n} start states selected in C</b>, black line = the baseline (Esc clears)${isS() ? " · nothing filled: the selection was made from the outcomes" : ""}`
-    : `Point = that schedule's ${what} (mean of three runs on the same ${n} start states); black line = the baseline · ${isS() ? "filled = unlikely to be chance (FDR 5 %) · dashed outline = not compared with this baseline" : `<b>${Mt.label}</b>: higher = pays more (costs are described, not tested, so nothing is filled)`} · small hollow = each of its three runs · click = candidate, shift-click = baseline${naIds.length ? ` · <b>n/a</b> (no point) for ${naIds.map(label).join(", ")}: ${NA_JUMP}` : ""}`);
+    : `Point = that schedule's ${what} (mean of three runs on the same ${n} start states); black line = the baseline · ${isS() ? "filled = unlikely to be chance (FDR 5 %) · dashed outline = not compared with this baseline" : `<b>${Mt.label}</b>: higher = pays more (costs are described, not tested, so nothing is filled)`} · lines = the baseline's and the candidate's series, small hollow = each of their three runs · faint points = the other schedules (hover a strategy in the legend to show its lines) · click = candidate, shift-click = baseline${naIds.length ? ` · <b>n/a</b> (no point) for ${naIds.map(label).join(", ")}: ${NA_JUMP}` : ""}`);
   const m = { l: 54, r: 30, t: 10, b: 34 };  // room for absolute tick labels ("100 %") next to the axis title
   const x = d3.scaleLinear().domain([-0.45, LATENCIES[LATENCIES.length - 1] + 0.45]).range([m.l, w - m.r]);
   // the scale covers exactly 0 … 100 % success, shifted so that the baseline sits at 0
@@ -120,10 +121,13 @@ function render() {
     .attr("y1", y(0)).attr("y2", y(0)).attr("stroke", COLOR.ref).attr("stroke-width", 1.4);
   for (const c of ["lines", "marks", "rings"]) svg.selectAll(`g.${c}`).data([0]).join("g").attr("class", c);
 
-  // the series that hold the baseline or the candidate stay strong, the others step back
+  // only the series that hold the baseline or the candidate are drawn as lines with their runs; every
+  // other schedule is a faint point (still clickable). Hovering a strategy (legend or point) shows its lines.
   const sched = (id) => DATA.schedById.get(id);
   const pairKeys = new Set([state.ref, state.cand].map((id) => sched(id)).filter((q) => q && !q.replicate).map((q) => `${q.strategy}${q.horizon}`));
-  const op = (strat, k) => (hoverStrat ? (hoverStrat === strat ? 1 : 0.12) : pairKeys.has(k) ? 1 : 0.28);
+  const shown = (strat, k) => (hoverStrat ? hoverStrat === strat : pairKeys.has(k));
+  const op = (strat, k) => (shown(strat, k) ? 1 : pairKeys.has(k) ? 0.25 : 0);
+  const mop = (strat, k) => (shown(strat, k) ? 1 : pairKeys.has(k) ? 0.25 : 0.22);
   const lx = (p) => x(p.d) + DODGE[key(p)];
   const px = lx;
 
@@ -153,7 +157,8 @@ function render() {
     const q = en.append("g").attr("class", "pm").style("cursor", "pointer");
     q.append("line").attr("class", "ci"); q.append("g").attr("class", "re"); q.append("path").attr("class", "sym"); q.append("circle").attr("class", "hit");
     return q;
-  }).attr("opacity", (p) => op(p.strat, key(p))).attr("transform", (p) => `translate(${px(p)},0)`);
+  }).attr("opacity", (p) => mop(p.strat, key(p))).attr("transform", (p) => `translate(${px(p)},0)`);
+  mk.selectAll(".ci, .re").attr("display", (p) => (shown(p.strat, key(p)) || pairKeys.has(key(p)) ? null : "none"));
   // spread of the three runs of the same schedule (symbol = their mean, small hollow circles = each run)
   mk.select(".ci").attr("y1", (p) => y(Math.min(p.v, ...p.re))).attr("y2", (p) => y(Math.max(p.v, ...p.re))).attr("stroke", (p) => STRAT_COLOR[p.strat])
     .attr("stroke-width", 1).attr("stroke-opacity", 0.6);

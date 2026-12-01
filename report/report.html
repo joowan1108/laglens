@@ -95,7 +95,7 @@
 <table>
   <tr><th style="width:17%">View (task)</th><th style="width:55%">Idiom — why</th><th>Interaction</th></tr>
   <tr><td><b>A</b> Pair Overview (T1, T2)</td><td><b>Matrix</b> baseline × candidate, colour = difference on the same start states (purple = better); <b>frame</b> = unlikely chance. An overview of all pairs, so the pair is chosen from the data, not from a drop-down. A <b>ranking strip</b> sorts the schedules at one latency.</td><td>click a cell = that pair everywhere; latency filter</td></tr>
-  <tr><td><b>B</b> Latency Response (T1)</td><td><b>Line chart</b>, x = <i>d</i>, y = success or cost (mean of three runs), black line = the baseline; shape + hue = strategy, dash = <i>h</i>; hollow marks = each run. Shows how each schedule degrades with latency.</td><td>click = candidate</td></tr>
+  <tr><td><b>B</b> Latency Response (T1)</td><td><b>Line chart</b>, x = <i>d</i>, y = success or cost (mean of three runs), black line = the baseline; lines only for the baseline's and the candidate's series (shape + hue = strategy, dash = <i>h</i>), the other schedules as faint points; hollow marks = each run. Shows how each schedule degrades with latency.</td><td>click = candidate</td></tr>
   <tr><td><b>C</b> Paired Seed Table (T2, T4)</td><td><b>Table lens</b>, one row per start state grouped by flip; outcome cells per run (≈ = not repeatable) and a <b>dumbbell</b> of the cost, baseline → candidate.</td><td>click = replay that run; brush = select start states (A, B recompute)</td></tr>
   <tr><td><b>D</b> Workspace Replay (T3)</td><td>Both runs on <b>one map</b>: executed and planned paths, jumps in magenta, a dotted outline of what the plan's picture showed.</td><td>play, scrub</td></tr>
   <tr><td><b>E</b> Execution Timeline (T3)</td><td><b>Gantt lanes</b> think / act per run, jump bars, and the outcome curve on a shared time axis.</td><td>brush a window → D</td></tr>
@@ -109,13 +109,13 @@
 </figure>
 
 <h2>6 · Implementation</h2>
-<p><code>src/</code>: ES modules + <b>d3.js v7 only</b>; one shared state with a <code>d3.dispatch</code> bus links the views; replay logs load lazily per schedule; URL parameters reproduce every figure. <code>scripts/</code> generate the rollouts, derive the metrics and fill every number in this report from the data. <code>ui_test.py</code> runs 79 checks in a headless browser (all pass) and recomputes A's frames independently.</p>
+<p><code>src/</code>: ES modules + <b>d3.js v7 only</b>; one shared state with a <code>d3.dispatch</code> bus links the views; replay logs load lazily per schedule; URL parameters reproduce every figure. <code>scripts/</code> generate the rollouts, derive the metrics and fill every number in this report from the data. <code>ui_test.py</code> runs 81 checks in a headless browser (all pass) and recomputes A's frames independently.</p>
 
 <h2>7 · Case Study: Mara chooses a schedule for 400 ms</h2>
 <p>Mara opens LagLens on PushT at <i>d</i> = 4 (her latency), then switches the task to Catch to see whether the answer holds in a moving world. Differences are in percentage points of success over 30 start states × 3 runs, as A and B show them.</p>
 <div class="cols" style="align-items:flex-start">
   <figure style="flex:1.2"><img src="fig_pairs.png"><figcaption><b>Figure 3.</b> A (with ranking; ▌ = not distinguishable from the best) and B, PushT, pair sync d4 h4 → inpaint d4 h4.</figcaption></figure>
-  <figure style="flex:0.8"><img src="fig_catch_pairs.png"><figcaption><b>Figure 4.</b> A and B, Catch, baseline sync d0 h4: sync falls with latency, async stays near the baseline.</figcaption></figure>
+  <figure style="flex:0.8"><img src="fig_catch_pairs.png"><figcaption><b>Figure 4.</b> A and B, Catch, baseline sync d0 h4, candidate naive d4 h4: sync falls with latency, naive stays near the baseline (faint points: the other schedules).</figcaption></figure>
 </div>
 <div class="find"><b class="f">Finding 1: where the world moves, latency costs sync through standing still; naive async shows no detectable loss.</b>
   At equal <i>d</i> and <i>h</i>, all strategies plan from equally old pictures; only sync also stands still (51 % of the steps at <i>d</i>4 <i>h</i>4). In <b>Catch</b>, sync loses −46, −44 and −24 from <i>d</i> = 0 to 4 (and −27 already at 200 ms), while naive async at 400 ms is not distinguishable from sync without latency at any <i>h</i> (Fig. 4); inpaint is, in three settings, framed below it (d2 h4, d2 h8, d4 h8). Fig. 5 shows why: sync stands still while the ball rolls away. In <b>PushT</b>, where the block waits, sync also loses at <i>h</i> ≥ 8 (−22, −17), but async at <i>d</i> = 4 is lower than sync without latency too (four cases, one framed), so whether async avoids the cost there is not established.</div>
