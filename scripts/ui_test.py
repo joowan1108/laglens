@@ -127,11 +127,12 @@ with sync_playwright() as p:
     ok("a pair across latencies keeps strategy and h, and d = 0 is compared only at the same h", pg.evaluate("""(()=>{const c=[...document.querySelectorAll('#pairs rect.pc')].map(r=>d3.select(r).datum());
       const P=(i)=>i.split('_'); return c.every(q=>{const a=P(q.r), b=P(q.c); return a[1]===b[1] || (a[2]===b[2] && (a[0]===b[0] || a[1]==='d0'))});})()"""))
     pg.evaluate("window.LagLens.update({ref:'sync_d2_h4', cand:'inpaint_d2_h4'})"); pg.evaluate("window.LagLens.update({cand:'inpaint_d4_h8'})"); pg.wait_for_timeout(200)
-    ok("a candidate that is not comparable with the baseline is refused, nothing is moved, and A says why",
-       S("ref") == "sync_d2_h4" and S("cand") == "inpaint_d2_h4" and "not compared with the current baseline" in pg.inner_text("#pairNote"))
+    ok("a candidate that would mix two causes is not refused: the baseline moves to its latency (same strategy and h), A follows and says so",
+       S("cand") == "inpaint_d4_h8" and S("ref") == "sync_d4_h4" and S("dfocus") == 4 and "baseline moved to" in pg.inner_text("#pairNote")
+       and pg.locator("#pairs rect.cur").count() == 1)
     ok("the header has no pair controls: no menus, no name chips, no swap (the pair is chosen in A)", pg.locator("#topbar select, #candName, #refName, #swapBtn").count() == 0)
     pg.evaluate("window.LagLens.update({seed:1003})"); pg.wait_for_timeout(200)
-    ok("the refusal notice is cleared by the next deliberate change (here: another start state)", "not compared with the current" not in pg.inner_text("#pairNote"))
+    ok("the notice is cleared by the next deliberate change (here: another start state)", "baseline moved to" not in pg.inner_text("#pairNote"))
     pg.evaluate("window.LagLens.update({cand:'inpaint_d4_h8'})"); pg.wait_for_timeout(200)
     pg.evaluate("window.LagLens.update({cand:'naive_d2_h8'})"); pg.wait_for_timeout(200)
     ok("a comparable choice clears the notice", S("cand") == "naive_d2_h8" and "not compared with the current" not in pg.inner_text("#pairNote"))
@@ -150,7 +151,8 @@ with sync_playwright() as p:
     v_after = pg.evaluate("d3.select([...document.querySelectorAll('#response g.pm')].find(g=>d3.select(g).datum().id==='naive_d4_h8')).datum().v")
     ok("a latency-cost cell sets the lower latency as baseline, and B's values change with it", S("cand") == "naive_d4_h8" and S("ref") == "sync_d0_h8" and v_before != v_after)
     pg.locator("#pairs rect.pc").nth(cell).click(force=True)
-    ok("B marks the candidate's distance to the baseline", pg.locator("#response g.rg").count() >= 1)
+    ok("B marks the candidate's distance to the baseline, with its 95 % interval as a band", pg.locator("#response g.rg").count() >= 1
+       and pg.evaluate("[...document.querySelectorAll('#response rect.ci')].filter(r=>r.getAttribute('display')!=='none' && +r.getAttribute('height')>1).length") == 1)
     n = {sel: pg.locator(sel).count() for sel in ["#response g.pm", "#seedtable rect.c", "#seedtable g.db, #seedtable text.dconst", "#workspace g.wp", "#pairs rect.pc", "#timeline .bars rect", "#timeline .think rect"]}
     log.append(f"rendered marks: {n}")
     ok("all five views rendered (A matrix, B curves, C cells + dumbbells, D board, E tracks)", all(v > 0 for v in n.values()))
@@ -261,6 +263,12 @@ with sync_playwright() as p:
        len(rk) == 9 and all(x[0].split("_")[1] == "d4" and x[2] == 3 for x in rk) and best[3] == "best" and sum(x[3] == "best" for x in rk) == 1)
     pg.locator("#pairs g.rr").nth(1).click(force=True); pg.wait_for_timeout(200)
     ok("a row of the ranking sets the candidate", S("cand") == rk[1][0] and S("ref") == "sync_d4_h4")
+    pg.evaluate("window.LagLens.update({ref:'sync_d0_h8', cand:'sync_d4_h8'})"); pg.wait_for_timeout(200)
+    pg.evaluate("[...document.querySelectorAll('#pairs g.rr')].find(g=>d3.select(g).datum().id==='naive_d4_h4').dispatchEvent(new MouseEvent('click',{bubbles:true}))"); pg.wait_for_timeout(200)
+    ok("a ranking row never dead-ends: with a baseline it cannot be compared with, the baseline moves to its latency", S("cand") == "naive_d4_h4" and S("ref") == "sync_d4_h8")
+    pg.evaluate("window.LagLens.update({ref:'sync_d4_h4', cand:'inpaint_d4_h4'})"); pg.wait_for_timeout(200)
+    pg.evaluate("[...document.querySelectorAll('#response g.pm')].find(g=>d3.select(g).datum().id==='inpaint_d2_h4').dispatchEvent(new MouseEvent('click',{bubbles:true}))"); pg.wait_for_timeout(200)
+    ok("a point in B at another latency becomes the candidate, the baseline follows to that latency", S("cand") == "inpaint_d2_h4" and S("ref") == "sync_d2_h4")
     pg.evaluate("window.LagLens.update({dfocus:2})"); pg.wait_for_timeout(200)
     ok("the ranking follows 'my latency'", all("_d2_" in pg.evaluate("[...document.querySelectorAll('#pairs g.rr')].map(g=>d3.select(g).datum().id)")[i] for i in range(9)))
     pg.evaluate("window.LagLens.update({dfocus:null})")

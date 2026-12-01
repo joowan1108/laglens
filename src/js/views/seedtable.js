@@ -239,7 +239,7 @@ function render() {
       .attr("stroke", col).attr("stroke-width", 2.5);
   }
   bh.on("click", (ev, g) => update({ brushed: new Set(g.seeds) }))
-    .on("mousemove", (ev, g) => showTip(ev, `<b>${g.long}</b>: ${g.seeds.length} seeds<br><span class="k">median ${C.name}:</span> baseline ${fmt(med(g, state.ref), k)} → candidate ${fmt(med(g, state.cand), k)} (ticks)<br><span class="k">click = select these seeds (A recomputes on them)</span>`))
+    .on("mousemove", (ev, g) => showTip(ev, `<b>${g.long}</b>: ${g.seeds.length} start states<br><span class="k">median ${C.name}:</span> baseline ${fmt(med(g, state.ref), k)} → candidate ${fmt(med(g, state.cand), k)} (ticks)<br><span class="k">click = select these start states (A and B recompute on them)</span>`))
     .on("mouseleave", hideTip);
 
   const focus = (s) => s === state.seed || s === state.hoverSeed;
@@ -272,9 +272,9 @@ function render() {
   db.select(".pc").attr("display", (r) => (has(r, state.cand) ? null : "none")).attr("cx", (r) => vx(r, state.cand)).attr("r", rad).attr("fill", COLOR.cand).attr("stroke", "#fff").attr("stroke-width", 0.5);
   db.on("mousemove", (ev, r) => {
     const a = DATA.ep.get(state.ref).get(r.seed), c = DATA.ep.get(state.cand).get(r.seed);
-    showTip(ev, `<b>seed ${r.seed}</b> · ${BANDS.find((b) => b.key === band(r.seed)).long}<br>
+    showTip(ev, `<b>start state ${r.seed}</b> · ${BANDS.find((b) => b.key === band(r.seed)).long}<br>
       <span class="k">baseline</span> ${fmt(a[k], k)} ${a.success ? "✓" : "✗"} → <span class="k">candidate</span> ${fmt(c[k], k)} ${c.success ? "✓" : "✗"}
-      <span class="k">(${C.name})</span><br><span class="k">click = open episode · drag vertically = select seeds</span>`);
+      <span class="k">(${C.name})</span><br><span class="k">click = open episode · drag vertically = select start states</span>`);
     if (state.hoverSeed !== r.seed) update({ hoverSeed: r.seed });
   }).on("mouseleave", () => { hideTip(); update({ hoverSeed: null }); })
     .on("click", (ev, r) => update({ seed: r.seed, win: null }));

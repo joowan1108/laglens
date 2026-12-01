@@ -86,7 +86,7 @@ add(f'<defs>'
     '<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line y2="6" stroke="#aaa" stroke-width="1.2"/></pattern></defs>')
 add(f'<rect width="{W}" height="{H}" fill="#fff"/>')
 
-A = (8, 56, 404, 340); B = (420, 56, 296, 340); Dv = (724, 56, 468, 340)
+A = (8, 56, 470, 340); B = (486, 56, 230, 340); Dv = (724, 56, 468, 340)
 Cv = (8, 404, 708, 308); E = (724, 404, 468, 308)
 
 
@@ -113,72 +113,85 @@ txt(22, 33, "LagLens", 16, weight="bold")
 seg(100, 17, ["PushT", "Catch the ball"], 0)
 txt(290, 33, "show", 12, GREY)
 xe = seg(326, 17, ["Success", "Idle", "Outdated plan", "Jump"], 0)
-note(xe + 12, 33, "one question for A, B and C (success, or what each strategy pays)")
-txt(1110, 33, "? Guide   Reset", 12.5, INK, "middle")
+note(xe + 12, 33, "one question for A, B and C")
+txt(xe + 186, 33, "baseline ● Sync d4 h4 → candidate ◆ Inpaint d4 h4", 11.5, INK)
+txt(1140, 33, "? Guide  Reset", 12, INK, "middle")
 
-# ---- A pair overview with ranking strip
+# ---- A pair overview: one table at my latency (triangle, vs. no latency, ranking column)
 title(A, "A · Pair overview", "which two schedules differ?")
 ax, ay, aw, ah = A
-seg(ax + 14, ay + 36, ["all latencies", "d = 2", "d = 4"], 2)
-note(ax + 236, ay + 52, "= my latency")
-mx, my, mc, nn = ax + 74, ay + 100, 20, 7
-shade = [[0, 3, 2, 3, 3, 9, 9], [1, 0, 1, 2, 2, 9, 9], [1, 1, 0, 1, 2, 9, 1], [1, 1, 1, 0, 1, 1, 9],
-         [1, 1, 1, 1, 0, 9, 1], [9, 9, 9, 1, 9, 0, 1], [9, 9, 1, 9, 1, 1, 0]]
-fills = {0: "#ffffff", 1: "#e4e4ea", 2: "#b9b9c4", 3: "#6f6f7c", 9: "url(#hatch)"}
-for i in range(nn):
-    for k in range(nn):
-        v = shade[i][k] if i != k else 0
-        rbox(mx + k * mc, my + i * mc, mc - 2, mc - 2, col=INK if v == 3 else "#c4c4cc", sw=2.2 if v == 3 else 1, fill=fills[v])
-rbox(mx + 3 * mc - 3, my - 3, mc + 4, mc + 4, C, 2.6)
-txt(mx - 6, my + 14, "baseline", 11, R, "end"); txt(mx - 6, my + 28, "↓", 11, R, "end")
-txt(mx, my - 8, "candidate →", 11, "#9a6a00")
-badge(mx + 3 * mc + 34, my - 12, 1)
-# ranking strip
-rx, ry = ax + 234, ay + 92
-txt(rx, ry, "ranking at my latency", 12, weight="bold")
-for k, v in enumerate([0.82, 0.7, 0.63, 0.55, 0.47, 0.38, 0.2]):
-    yy = ry + 18 + k * 21
-    rl(rx, yy, rx + 60, yy, "#999", 1)
-    x0 = rx + 76 + v * 80
-    rcirc(x0 - 6, yy, 3.2, GREY, 1.1); rcirc(x0 + 7, yy, 3.2, GREY, 1.1); rcirc(x0, yy, 4, INK, 1, fill=INK)
-    if k == 2:
-        rbox(rx - 4, yy - 9, 166, 18, IA, 1.6)
-badge(rx + 172, ry + 18 + 2 * 21, 2)
-txt(rx, ry + 164, "● run 0  ○ re-runs · best first", 11, "#555")
-txt(ax + 14, ay + 278, "row = baseline · column = candidate · shade = difference", 11.5, "#555")
-txt(ax + 14, ay + 294, "on the same start states · dark frame = unlikely chance", 11.5, "#555")
-txt(ax + 14, ay + 310, "(FDR 5 %) · hatched = not compared (mixes two causes)", 11.5, "#555")
-note(ax + 14, ay + 332, "① click a cell = compare that pair  ② click a row = candidate", size=11.5)
+txt(ax + 14, ay + 52, "my latency", 11.5, GREY)
+xe2 = seg(ax + 80, ay + 36, ["d = 2", "d = 4"], 1)
+rbox(xe2 + 10, ay + 36, 62, 22); txt(xe2 + 41, ay + 52, "⇄ swap", 12, INK, "middle")
+mx, my, mc = ax + 112, ay + 104, 19
+fam = ["● Sync h4", "● Sync h8", "■ Naive h4", "■ Naive h8", "◆ Inpaint h4", "◆ Inpaint h8"]
+fcol = ["#0072B2", "#0072B2", "#D55E00", "#D55E00", "#009E73", "#009E73"]
+txt(ax + 14, ay + 76, "at d = 4: which strategy and h?", 11.5, weight="bold")
+txt(mx, my - 10, "baseline (column)", 10.5, R, weight="bold")
+add(f'<text transform="translate({ax + 18},{my + 60}) rotate(-90)" font-size="11" font-weight="bold" fill="#9a6a00" text-anchor="middle">candidate (row)</text>')
+shade = {(1, 0): 3, (2, 0): 2, (2, 1): 1, (3, 0): 3, (3, 1): 1, (3, 2): 2, (4, 0): 3, (4, 1): 2, (4, 2): 1, (4, 3): 3,
+         (5, 0): 3, (5, 1): 1, (5, 2): 1, (5, 3): 2, (5, 4): 1}
+fills = {1: "#e9e3f3", 2: "#b9a6d6", 3: "#7b5ea7"}
+for i_, f in enumerate(fam):
+    txt(mx - 6, my + i_ * mc + 13, f, 10.5, fcol[i_], "end")
+    for k in range(i_):
+        v = shade[(i_, k)]
+        rbox(mx + k * mc, my + i_ * mc, mc - 2, mc - 2, col=INK if v == 3 else "#c4c4cc", sw=2 if v == 3 else 1, fill=fills[v])
+rbox(mx - 3, my + 4 * mc - 3, mc + 4, mc + 4, C, 2.6)
+badge(mx + 2 * mc + 6, my + 3 * mc - 14, 1)
+# vs. no latency column
+vx = mx + 5 * mc + 34
+txt(vx + mc / 2, my - 10, "vs. d0", 11, INK, "middle", "bold")
+for i_ in range(6):
+    rbox(vx, my + i_ * mc, mc - 2, mc - 2, col="#c4c4cc", fill=["#cfcfd6", "#e4e4ea", "#e9e3f3", "#cfcfd6", "#b9a6d6", "#e4e4ea"][i_])
+# ranking column on the same rows
+rx = vx + mc + 22
+txt(rx, my - 10, "success at d = 4", 11, weight="bold")
+for i_, v in enumerate([0.12, 0.45, 0.38, 0.6, 0.62, 0.58]):
+    yy = my + i_ * mc + 8
+    x0 = rx + 10 + v * 110
+    rcirc(x0 - 7, yy, 3, GREY, 1.1); rcirc(x0 + 6, yy, 3, GREY, 1.1); rcirc(x0, yy, 3.8, fcol[i_], 1, fill=fcol[i_])
+    if v >= 0.58:
+        add(f'<rect x="{rx}" y="{yy - 7}" width="3" height="14" fill="{IA}"/>')
+    txt(rx + 150, yy + 4, "best" if i_ == 4 else f"−{int((0.62 - v) * 100)}", 10, "#555", "end")
+badge(rx + 172, my + 2 * mc + 8, 2)
+txt(ax + 14, ay + 246, "cell = candidate − baseline on the same start states (purple = better)", 11, "#555")
+txt(ax + 14, ay + 262, "dark frame = unlikely chance (FDR 5 %) · only pairs with one cause, each once", 11, "#555")
+txt(ax + 14, ay + 278, "vs. d0 = what the latency costs · ▌ = not distinguishable from the best", 11, "#555")
+note(ax + 14, ay + 304, "① click a cell = compare that pair (⇄ swap turns it round)", size=11.5)
+note(ax + 14, ay + 322, "② click a row of the last column = candidate", size=11.5)
 
-# ---- B latency response
-title(B, "B · Latency response", "vs. baseline")
+# ---- B latency response: only the pair's series
+title(B, "B · Latency response", "")
 bx, by, bw, bh = B
-px0, py0, pw, ph = bx + 46, by + 60, bw - 70, 170
+px0, py0, pw, ph = bx + 40, by + 52, bw - 56, 170
 rl(px0, py0 + ph, px0 + pw, py0 + ph, GREY, 1.2); rl(px0, py0, px0, py0 + ph, GREY, 1.2)
-add(f'<rect x="{px0 + pw * 0.82}" y="{py0}" width="{pw * 0.18}" height="{ph}" fill="#eeeef2"/>')
 for k, d in enumerate((0, 2, 4)):
     txt(px0 + 8 + k * (pw - 16) / 2, py0 + ph + 16, str(d), 11, GREY, "middle")
 txt(px0 + pw, py0 + ph + 32, "latency d →", 11, GREY, "end")
+txt(px0 - 6, py0 + 6, "100%", 9.5, GREY, "end"); txt(px0 - 6, py0 + ph, "0%", 9.5, GREY, "end")
 X = lambda k: px0 + 8 + k * (pw - 16) / 2
-base_y = py0 + ph - 30
-rl(px0, base_y, px0 + pw, base_y, INK, 1.2)
-txt(px0 + 4, base_y + 14, "0 = baseline", 10.5, "#555")
-for pts, dash in [([90, 96, 150], None), ([90, 60, 40], "6 4"), ([90, 70, 52], "1.5 3")]:
+base_y = py0 + ph - 24
+rl(px0, base_y, px0 + pw, base_y, INK, 1.3)
+txt(px0 + 4, base_y - 4, "baseline", 10.5, INK)
+for pts, col, dash in [([132, 138, 146], "#0072B2", None), ([132, 96, 66], "#009E73", None)]:
     P = [(X(k), py0 + v) for k, v in enumerate(pts)]
-    curve(P, "#777", 1.6, dash)
+    curve(P, col, 2, "2 3" if dash else None)
     for x, y in P:
-        rcirc(x, y, 3.6, "#555", 1, fill="#555")
-        rcirc(x + 5, y + 9, 2.4, GREY, 1)
-rcirc(X(2), py0 + 40, 8, C, 2.4)
-txt(X(2) - 10, py0 + 28, "candidate", 11, "#9a6a00", "end")
-badge(X(2) + 16, py0 + 26, 3)
-txt(bx + 12, by + 268, "y = success minus the baseline's", 11.5, "#555")
-txt(bx + 12, by + 284, "on the same start states · line = h", 11.5, "#555")
-txt(bx + 12, by + 300, "filled = unlikely chance · ○ = run again", 11.5, "#555")
-note(bx + 12, by + 324, "③ click = candidate · shift-click = baseline", size=11.5)
+        rcirc(x, y, 3.6, col, 1, fill=col); rcirc(x, y - 9, 2.2, col, 1); rcirc(x, y + 9, 2.2, col, 1)
+add(f'<rect x="{X(2) - 4}" y="{py0 + 50}" width="8" height="34" fill="{C}" fill-opacity="0.25" stroke="{C}"/>')
+rl(X(2), py0 + 66, X(2), base_y, C, 1.6, "3 2")
+rcirc(X(2), py0 + 66, 8, C, 2.4); rcirc(X(2), py0 + 146, 8, R, 2.4)
+txt(X(2) - 10, py0 + 52, "candidate", 11, "#9a6a00", "end")
+badge(X(2) - 26, py0 + 100, 3)
+txt(bx + 12, by + 268, "y = success (mean of 3 runs)", 11.5, "#555")
+txt(bx + 12, by + 284, "only the pair's series · ○ = runs", 11.5, "#555")
+txt(bx + 12, by + 300, "band = 95 % interval of the gap", 11.5, "#555")
+note(bx + 12, by + 324, "③ click = candidate", size=11.5)
 
 # ---- D workspace replay (one map, both runs)
 title(Dv, "D · Workspace replay", "where does it go wrong?")
+txt(Dv[0] + Dv[2] - 12, Dv[1] + 24, "replay run  0 1 2", 11.5, INK, "end")
 dx, dy, dw, dh = Dv
 mxx, myy, mw, mh = dx + 12, dy + 36, 268, 238
 rbox(mxx, myy, mw, mh, "#999", 1.3)
@@ -208,7 +221,7 @@ note(dx + 300, dy + 306, "← → step · hover a point", size=11)
 txt(dx + 12, dy + 330, "solid = executed · dashed = planned, not executed · magenta = jump", 11, "#555")
 
 # ---- C paired seed table
-title(Cv, "C · Paired seed table", "which start states flip?")
+title(Cv, "C · Paired start-state table", "which start states flip?")
 cx, cy, cw, ch = Cv
 gx = cx + 210
 txt(gx + 10, cy + 54, "base", 11, R, "middle"); txt(gx + 66, cy + 54, "cand", 11, "#9a6a00", "middle"); txt(gx + 98, cy + 54, "(narrow = again)", 10, GREY)
@@ -277,7 +290,7 @@ badge(t0 + 5 * Wd - 4, ey + 40, 6)
 note(ex + 12, ey + eh - 14, "⑥ drag = time window → its path in D · click = cursor", size=11.5)
 
 # ---- linking arrows
-curve([(ax + 392, ay + 250), (ax + 380, ay + ah + 24), (cx + 330, cy + 40)], IA, 1.5, "5 4", True)
+curve([(ax + 300, ay + 250), (ax + 330, ay + ah + 24), (cx + 330, cy + 40)], IA, 1.5, "5 4", True)
 curve([(cx + 634, rowy[3] + 5), (cx + 696, cy + 60), (dx + 100, dy + dh - 4)], IA, 1.5, "5 4", True)
 curve([(cx + 614, rowy[0] - 6), (cx + 600, ay + ah + 20), (bx + 200, by + bh - 4)], IA, 1.5, "5 4", True)
 curve([(t0 + 6 * Wd, ey + 40), (ex + 400, ey - 20), (dx + 200, dy + 270)], IA, 1.5, "5 4", True)

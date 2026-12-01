@@ -29,12 +29,22 @@ function keepComparable(patch, st) {
   }
   const ref = patch.ref ?? st.ref, cand = patch.cand ?? st.cand;
   if (comparable(ref, cand)) return { ...patch, blocked: null };
-  const out = { ...patch };
+  // Not comparable (it would mix two causes): instead of refusing, the other side moves to the chosen
+  // schedule's latency, keeping its own strategy and h (sync d0 if that schedule does not exist there),
+  // and a line in A says so.
   const which = "cand" in patch && !("ref" in patch) ? "cand" : "ref";
-  const tried = patch[which];
-  delete out.ref; delete out.cand;
-  out.blocked = `<b>${shortName(tried)}</b> is not compared with the current ${which === "cand" ? "baseline" : "candidate"} (${whyNot(ref, cand)}): click a cell in A to change both`;
-  return out;
+  const chosen = patch[which], other = which === "cand" ? st.ref : st.cand;
+  const d = DATA.schedById.get(chosen).latency;
+  const tries = [other.replace(/_d\d+_/, `_d${d}_`), `sync_d${d}_h${DATA.schedById.get(other).horizon}`, `sync_d0_h${DATA.schedById.get(chosen).horizon}`];
+  const moved = tries.find((id) => DATA.schedById.has(id) && id !== chosen && comparable(chosen, id));
+  if (!moved) {
+    const out = { ...patch }; delete out.ref; delete out.cand;
+    out.blocked = `<b>${shortName(chosen)}</b> cannot be compared with one cause here: click a cell in A`;
+    return out;
+  }
+  const side = which === "cand" ? "baseline" : "candidate";
+  return { ...patch, [which === "cand" ? "ref" : "cand"]: moved,
+    blocked: `${side} moved to <b>${shortName(moved)}</b> (from ${shortName(other)}), so the pair differs in one thing only` };
 }
 const shortName = (id) => { const q = DATA.schedById.get(id); return `${STRAT_SHORT[q.strategy]} d${q.latency} h${q.horizon}`; };
 guards.push(keepComparable);

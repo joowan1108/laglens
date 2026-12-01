@@ -261,6 +261,45 @@ def three_run_tokens(eps):
             gap.append((mu, mu - hw, mu + hw))
     t["N8_GAP_MIN"], t["N8_GAP_MAX"] = f"{-max(g[0] for g in gap):.0f}", f"{-min(g[0] for g in gap):.0f}"
     t["N8_LO"] = f"{-min(g[1] for g in gap):.0f}"
+    # intervals for what is "not detected": paired difference per start state (mean of three runs), 95 % interval
+    sg = lambda v: f"+{v}" if v > 0 else f"−{-v}" if v < 0 else "±0"
+    def ci3(e, a, b):
+        dd = [100 * (k3(e, b, s_) - k3(e, a, s_)) / 3 for s_ in e[a]]
+        mu, hw = st.mean(dd), 1.96 * st.stdev(dd) / len(dd) ** 0.5
+        return round(mu), round(mu - hw), round(mu + hw)
+    cn = [ci3(eps["catch"], f"sync_d0_h{h}", f"naive_d4_h{h}") for h in HS]
+    t["C_N0_RNG"] = f"{sg(cn[0][0])}, {sg(cn[1][0])} and {sg(cn[2][0])}"
+    t["C_N0_LO"] = -min(c[1] for c in cn)
+    t["C_W4_MAXABS"] = max(abs(int(str(t[f"C_W4_{h}"]).replace("−", "-"))) for h in HS)
+    assert max(-c[0] for c in cn) <= 10, "Catch: naive d4 loses at most ~10 points against no latency"
+    same = [ci3(eps["pusht"], f"{a}_d{d}_h{h}", f"{b}_d{d}_h{h}") for d in (2, 4) for h in (8, 11) for a, b in itertools.combinations(STRATS, 2)]
+    t["P_SAME8_MAXD"] = max(abs(c[0]) for c in same)
+    t["P_SAME8_MAXCI"] = max(max(abs(c[1]), abs(c[2])) for c in same)
+    # check run outside the interface (Finding 2): sync without latency that skips the first 4 actions of
+    # each plan (scripts/generate_rollouts.py --sync-skip 4), 30 start states x 3 runs; and the sampler check
+    # (--ddpm: the checkpoint's own 100-step DDPM). Raw logs stay local (data/control_*), the summary is
+    # kept in docs/check_runs.json so the report builds without them.
+    chk_path = ROOT / "docs" / "check_runs.json"
+    chk = json.loads(chk_path.read_text()) if chk_path.exists() else {}
+    for name, folder, ids in (("skip4", "control_sync_skip4", [f"sync_d0_h{h}{x}" for h in HS for x in ("", "_r1", "_r2")]),
+                              ("ddpm100", "control_ddpm100", ["sync_d0_h4", "sync_d0_h8"])):
+        fs = [ROOT / "data" / folder / f"{i}.json" for i in ids]
+        if all(f.exists() for f in fs):
+            chk[name] = {}
+            for f in fs:
+                R = json.load(open(f)); E = [e for e in R["episodes"] if e["seed"] <= 1029]
+                chk[name][f.stem] = {"n": len(E), "success": sum(e["success"] for e in E)}
+    chk_path.write_text(json.dumps(chk, indent=1))
+    rate = lambda name, base: 100 * sum(v["success"] for k_, v in chk[name].items() if k_.split("_r")[0] == base) / sum(v["n"] for k_, v in chk[name].items() if k_.split("_r")[0] == base)
+    for h in HS:
+        t[f"SKIP4_{h}"] = f"{rate('skip4', f'sync_d0_h{h}'):.0f}"
+    assert rate("skip4", "sync_d0_h4") > 1.5 * 100 * mean3(eps["pusht"], "sync_d0_h4"), "skipping the first actions helps at h4"
+    assert rate("skip4", "sync_d0_h8") <= 100 * mean3(eps["pusht"], "sync_d0_h8"), "but not at h8"
+    if "ddpm100" in chk:
+        for h in (4, 8):
+            t[f"DDPM_{h}"] = f"{rate('ddpm100', f'sync_d0_h{h}'):.0f}"
+            t[f"DDIM_{h}"] = f"{100 * sum(int(eps['pusht'][f'sync_d0_h{h}'][s_]['success']) for s_ in eps['pusht'][f'sync_d0_h{h}']) / 30:.0f}"
+        assert rate("ddpm100", "sync_d0_h4") + 30 < rate("ddpm100", "sync_d0_h8"), "the h4 weakness holds with the reference sampler"
     f2 = lambda v: f"{v:.3f}" if v >= 0.001 else "< 0.001"
     # --- the patterns the text states ---
     P_, C_ = (lambda k: t["P_" + k]), (lambda k: t["C_" + k])

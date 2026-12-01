@@ -205,9 +205,13 @@ function render() {
     sg.select("line").attr("x1", (d) => s(d.from[0])).attr("y1", (d) => s(d.from[1])).attr("x2", (d) => s(d.to[0])).attr("y2", (d) => s(d.to[1]))
       .attr("stroke", COLOR.seam).attr("stroke-width", 2.4).attr("stroke-linecap", "round");
     sg.select("circle").attr("cx", (d) => s(d.from[0])).attr("cy", (d) => s(d.from[1])).attr("r", 4).attr("fill", "#fff").attr("stroke", COLOR.seam).attr("stroke-width", 1.6);
-    sg.select("text").attr("x", (d) => s((d.from[0] + d.to[0]) / 2) + 6).attr("y", (d) => s((d.from[1] + d.to[1]) / 2) - 6)
-      .attr("font-size", 10.5).attr("font-weight", 700).attr("fill", COLOR.seam).attr("stroke", "#fafafb").attr("stroke-width", 3).attr("paint-order", "stroke")
-      .text((d) => `jump ${d.gap.toFixed(0)} px`);
+    // the label stays on the board even when the old plan pointed off the table (the line is cut at its edge)
+    const off = (d) => [d.from, d.to].some((p) => p[0] < 0 || p[1] < 0 || p[0] > 512 || p[1] > 512);
+    const lx = (d) => Math.max(4, Math.min(side - 110, s(Math.max(0, Math.min(512, (d.from[0] + d.to[0]) / 2))) + 6));
+    const ly = (d) => Math.max(14, Math.min(side - 6, s(Math.max(0, Math.min(512, (d.from[1] + d.to[1]) / 2))) - 6));
+    sg.select("text").attr("x", lx).attr("y", ly)
+      .attr("font-size", 10.5).attr("font-weight", 700).attr("fill", COLOR.seam).attr("stroke", "#fafafb").attr("stroke-width", 3.5).attr("paint-order", "stroke")
+      .text((d) => `jump ${d.gap.toFixed(0)} px${off(d) ? " (planned off the table)" : ""}`);
 
     g.select(".agent").attr("cx", s(e.ax[t])).attr("cy", s(e.ay[t])).attr("r", s(AGENT_R))
       .attr("fill", p.col).attr("fill-opacity", st.k === "wait" ? 0.08 : 0.3).attr("stroke", p.col).attr("stroke-width", 2)

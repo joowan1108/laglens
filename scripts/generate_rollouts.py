@@ -17,6 +17,7 @@ import gymnasium as gym
 import gym_pusht  # noqa: F401  (registers the env)
 from safetensors.torch import load_file
 from diffusers.schedulers.scheduling_ddim import DDIMScheduler
+from diffusers.schedulers.scheduling_ddpm import DDPMScheduler
 
 warnings.filterwarnings("ignore")
 logging.disable(logging.WARNING)
@@ -41,7 +42,7 @@ def parse_cfg(cid):
 
 
 class Policy:
-    def __init__(self):
+    def __init__(self, ddpm=False):
         self.p = DiffusionPolicy.from_pretrained(REPO, revision=REVISION).eval()
         c = self.p.config
         self.H, self.n_obs = c.horizon, c.n_obs_steps  # 16, 2
@@ -60,6 +61,13 @@ class Policy:
                                    clip_sample=c.clip_sample, clip_sample_range=c.clip_sample_range,
                                    prediction_type=c.prediction_type)
         self.sched.set_timesteps(DDIM_STEPS)
+        self.ddpm = ddpm
+        if ddpm:  # check only: the checkpoint's own sampler, 100-step DDPM, as in its reference configuration
+            self.sched = DDPMScheduler(num_train_timesteps=c.num_train_timesteps, beta_start=c.beta_start,
+                                       beta_end=c.beta_end, beta_schedule=c.beta_schedule,
+                                       clip_sample=c.clip_sample, clip_sample_range=c.clip_sample_range,
+                                       prediction_type=c.prediction_type)
+            self.sched.set_timesteps(c.num_train_timesteps)
 
     def norm_a(self, a):
         return (a - self.amin) / (self.amax - self.amin) * 2 - 1
@@ -86,7 +94,7 @@ class Policy:
                 noisy = self.sched.add_noise(kn, torch.randn(kn.shape, generator=gen), t[None])
                 x = w * noisy + (1 - w) * x
             eps = self.p.diffusion.unet(x, torch.full((B,), int(t), dtype=torch.long), global_cond=gc)
-            x = self.sched.step(eps, t, x).prev_sample
+            x = (self.sched.step(eps, t, x, generator=gen) if self.ddpm else self.sched.step(eps, t, x)).prev_sample
         if known is not None:
             x = torch.where(w >= 1, kn, x)
         return self.unnorm_a(x).numpy()
@@ -237,7 +245,7 @@ def run_config(pol, cid, n_seeds, belt=None, sync_skip=0):
     for e in envs:
         e.close()
     return {"config": cid, "strategy": strat, "latency": d, "horizon": h, "replicate": rep,
-            "belt": list(belt) if belt else None, "sync_skip": sync_skip, "ddim_steps": DDIM_STEPS, "chunk_len": H, "obs_steps": n_obs, "fps": 10,
+            "belt": list(belt) if belt else None, "sync_skip": sync_skip, "ddim_steps": None if pol.ddpm else DDIM_STEPS, "sampler": "ddpm100" if pol.ddpm else f"ddim{DDIM_STEPS}", "chunk_len": H, "obs_steps": n_obs, "fps": 10,
             "episodes": episodes}
 
 
@@ -251,10 +259,11 @@ def main():
                     help="moving-belt variant: belt velocity in px/s (default: static PushT)")
     ap.add_argument("--sync-skip", type=int, default=0,
                     help="control: sync executes actions j0+k ... of each chunk instead of j0 ... (default 0)")
+    ap.add_argument("--ddpm", action="store_true", help="check: sample with the checkpoint's 100-step DDPM instead of 10-step DDIM")
     args = ap.parse_args()
     torch.set_num_threads(args.threads)
     os.makedirs(args.out, exist_ok=True)
-    pol = Policy()
+    pol = Policy(ddpm=args.ddpm)
     for cid in args.configs:
         path = os.path.join(args.out, f"{cid}.json")
         if os.path.exists(path):

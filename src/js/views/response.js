@@ -97,7 +97,7 @@ function render() {
   for (const p of pts) p.re = p.reAbs.map((v) => v - base);
   noteSel.html(state.brushed
     ? `${isS() ? "Success" : Mt.btn} on the <b>${n} start states selected in C</b>, black line = the baseline (Esc clears)${isS() ? " · nothing filled: the selection was made from the outcomes" : ""}`
-    : `Lines = the baseline's and the candidate's schedules at every latency · point = ${what}, mean of three runs on ${n} start states; small hollow = each run · ${isS() ? "filled = differs from the baseline (black line) beyond chance (FDR 5 %)" : `black line = the baseline; higher = pays more (not tested)`} · grey point: <i>d</i> = 0, the same for every strategy${naIds.length ? ` · <b>n/a</b> for ${naIds.map(label).join(", ")} (no jump: every chunk runs to its end)` : ""}`);
+    : `Lines = the baseline's and the candidate's schedules at every latency · point = ${what}, mean of three runs on ${n} start states; small hollow = each run · orange band = 95 % interval of the candidate's difference to the baseline (black line) · ${isS() ? "filled = beyond chance (FDR 5 %)" : "higher = pays more (not tested)"} · grey point: <i>d</i> = 0, the same for every strategy${naIds.length ? ` · <b>n/a</b> for ${naIds.map(label).join(", ")} (no jump: every chunk runs to its end)` : ""}`);
   const { w, h } = measure();
   const m = { l: 54, r: 30, t: 10, b: 34 };  // room for absolute tick labels ("100 %") next to the axis title
   const x = d3.scaleLinear().domain([-0.45, LATENCIES[LATENCIES.length - 1] + 0.45]).range([m.l, w - m.r]);
@@ -197,9 +197,18 @@ function render() {
     .map((r) => ({ ...r, p: pts.find((p) => p.id === r.id) })).filter((r) => r.p);
   const rg = svg.select("g.rings").selectAll("g.rg").data(rings, (r) => r.t).join((en) => {
     const q = en.append("g").attr("class", "rg").attr("pointer-events", "none");
-    q.append("line"); q.append("circle"); q.append("text").attr("class", "who"); q.append("text").attr("class", "dv"); return q;
+    q.append("rect").attr("class", "ci"); q.append("line"); q.append("circle"); q.append("text").attr("class", "who"); q.append("text").attr("class", "dv"); return q;
   }).attr("transform", (r) => `translate(${px(r.p)},${y(r.p.v)})`);
   rg.select("circle").attr("r", 7.5).attr("fill", "none").attr("stroke", (r) => r.col).attr("stroke-width", 2.2);
+  // the 95 % interval of the candidate's paired difference, drawn along its line to the baseline: where
+  // it crosses the black line, the data are compatible with no difference
+  const candP = rings.find((q) => q.k === "cand")?.p;
+  const ciC = candP && state.cand !== state.ref ? aggregateRuns(state.cand, state.metric, state.brushed, state.ref) : null;
+  rg.select("rect.ci").attr("display", (r) => (r.k === "cand" && ciC && ciC.lo !== null ? null : "none"))
+    .attr("x", -4).attr("width", 8).attr("rx", 2)
+    .attr("y", () => (ciC && ciC.hi !== null ? y(ciC.hi) - y(candP.v) : 0))
+    .attr("height", () => (ciC && ciC.lo !== null ? Math.max(1, y(ciC.lo) - y(ciC.hi)) : 0))
+    .attr("fill", COLOR.cand).attr("fill-opacity", 0.22).attr("stroke", COLOR.cand).attr("stroke-opacity", 0.6);
   rg.select("line").attr("y1", 0).attr("y2", (r) => (r.k === "cand" ? y(0) - y(r.p.v) : 0))
     .attr("stroke", COLOR.cand).attr("stroke-width", 2).attr("stroke-dasharray", "3 2");
   // word above the ring (below when the candidate is under 0 or the ring is at the top). When the two
@@ -215,7 +224,8 @@ function render() {
   rg.select("text.who").attr("y", (r) => (side(r) ? 4 : clash ? (upper(r) ? -11 : 19) : above(r) ? -11 : 19)).attr("x", (r) => (side(r) ? (toLeft(r) ? -12 : 12) : 0))
     .attr("text-anchor", (r) => (side(r) ? (toLeft(r) ? "end" : "start") : "middle")).attr("font-size", 10.5)
     .attr("font-weight", 800).attr("fill", (r) => (r.k === "cand" ? "#9a6a00" : COLOR.ref))
-    .attr("stroke", "#fafafb").attr("stroke-width", 3).attr("paint-order", "stroke").text((r) => r.t);
+    .attr("stroke", "#fafafb").attr("stroke-width", 3).attr("paint-order", "stroke")
+    .text((r) => (r.k === "ref" ? `baseline ${fmtMetric(state.metric, base)}${isS() ? "" : Mt.pct ? "" : " px"}` : r.t));
   // a word never leaves the plot: near the left axis it is anchored at its start, near the bottom it goes above
   rg.select("text.who").each(function (r) {
     const bb = this.getBBox(), X0 = px(r.p) + bb.x, X1 = X0 + bb.width, Y1 = y(r.p.v) + bb.y + bb.height;
@@ -238,24 +248,8 @@ function render() {
     for (const [dx, an, yy] of tries) { el.attr("x", dx).attr("text-anchor", an).attr("y", yy); if (!hit(this)) break; }
   });
 
-  // the zero-line label goes to the side away from the baseline's own point
-  const zText = `baseline ${fmtMetric(state.metric, base)}${isS() ? " success" : Mt.pct ? " idle" : " px"}`;
-  const zw = zText.length * 5.3;
-  const spots = [];
-  for (const below of [false, true]) for (const left of [true, false]) {
-    const ty = y(0) + (below ? 12 : -4);
-    if (ty - 10 < m.t || ty > h - m.b) continue;
-    const x0 = left ? m.l + 4 : w - m.r - 3 - zw;
-    // points and the series' end labels ("h4") are what the label must not cover
-    const ends = lines.filter((l) => pairKeys.has(l.k)).flatMap((l) => { const q = l.ps[l.ps.length - 1]; return [0, 8, 16].map((dx) => [lx(q) + 9 + dx, y(q.v)]); });
-    const hits = vis.concat(starts).flatMap((p) => [p.v, ...p.re].map((v) => [px(p), y(v)])).concat(ends)
-      .filter(([qx, qy]) => qx > x0 - 7 && qx < x0 + zw + 7 && qy > ty - 15 && qy < ty + 6).length;
-    spots.push({ left, ty, hits });
-  }
-  const zs = spots.sort((a, b) => a.hits - b.hits)[0] ?? { left: true, ty: y(0) - 4 };
-  svg.selectAll("text.zl").data([0]).join("text").attr("class", "zl").attr("x", zs.left ? m.l + 4 : w - m.r - 3).attr("text-anchor", zs.left ? "start" : "end").attr("y", zs.ty)
-    .attr("font-size", 9.5).attr("fill", COLOR.ref).attr("stroke", "#fafafb").attr("stroke-width", 3).attr("paint-order", "stroke")
-    .text(zText);
+  // the baseline's value is named on its ring (no separate label on the line, which crowded the plot)
+  svg.selectAll("text.zl").remove();
   svg.selectAll("text.xt").data([0]).join("text").attr("class", "axis-title xt").attr("x", w - m.r).attr("y", h - 4)
     .attr("text-anchor", "end").text("inference latency d (steps; 1 step = 100 ms) →");
 }

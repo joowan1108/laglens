@@ -54,7 +54,7 @@ export const EP_ATTRS = {
   dist_final: "final pusher–ball distance (px)",
   idle_frac: "idle share",
   think_motion_mean: "mean robot motion while thinking (px)",
-  jump_max: "largest boundary discontinuity in the episode (px)",
+  jump_max: "largest jump at a chunk switch in the episode (px)",
 };
 
 const tip = () => document.getElementById("tooltip");

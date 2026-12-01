@@ -18,14 +18,14 @@ PASS  choosing d = 2 carries the pair over (same strategies and h) and marks it,
 PASS  a pair at another latency (here d0 → d4) moves A to that latency
 PASS  a pair across two latencies (d2 → d4) has no cell in A, and A says so
 PASS  a pair across latencies keeps strategy and h, and d = 0 is compared only at the same h
-PASS  a candidate that is not comparable with the baseline is refused, nothing is moved, and A says why
+PASS  a candidate that would mix two causes is not refused: the baseline moves to its latency (same strategy and h), A follows and says so
 PASS  the header has no pair controls: no menus, no name chips, no swap (the pair is chosen in A)
-PASS  the refusal notice is cleared by the next deliberate change (here: another start state)
+PASS  the notice is cleared by the next deliberate change (here: another start state)
 PASS  a comparable choice clears the notice
 PASS  B draws only the baseline's and the candidate's series (their strategy and h), no other schedules and no dashed outlines
 PASS  B puts the baseline chosen in A on the zero line
 PASS  a latency-cost cell sets the lower latency as baseline, and B's values change with it
-PASS  B marks the candidate's distance to the baseline
+PASS  B marks the candidate's distance to the baseline, with its 95 % interval as a band
 rendered marks: {'#response g.pm': 5, '#seedtable rect.c': 60, '#seedtable g.db, #seedtable text.dconst': 30, '#workspace g.wp': 2, '#pairs rect.pc': 45, '#timeline .bars rect': 37, '#timeline .think rect': 37}
 PASS  all five views rendered (A matrix, B curves, C cells + dumbbells, D board, E tracks)
 PASS  B click sets candidate
@@ -68,6 +68,8 @@ PASS  D draws brushed window path
 PASS  Esc clears window
 PASS  A's ranking column shows the 9 schedules at the pair's latency (d = 4) on the matrix rows, each with its 3 runs, and names the best by the mean
 PASS  a row of the ranking sets the candidate
+PASS  a ranking row never dead-ends: with a baseline it cannot be compared with, the baseline moves to its latency
+PASS  a point in B at another latency becomes the candidate, the baseline follows to that latency
 PASS  the ranking follows 'my latency'
 PASS  ⇄ swap exchanges baseline and candidate; A marks the same cell, dashed, and says it is seen the other way round
 PASS  B draws lines only for the baseline's and the candidate's series
