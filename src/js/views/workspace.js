@@ -166,7 +166,7 @@ function render() {
 
     const pts = d3.range(e.n).map((k) => [e.ax[k], e.ay[k]]);
     g.select(".pathNow").attr("d", line(pts.slice(0, t + 1))).attr("fill", "none").attr("stroke", p.col)
-      .attr("stroke-opacity", state.win ? 0.18 : 0.35).attr("stroke-width", 1.3);
+      .attr("stroke-opacity", state.win ? 0.14 : 0.25).attr("stroke-width", 1.2);
     g.select(".pathWin").attr("d", state.win ? line(pts.slice(state.win[0], Math.min(e.n, state.win[1] + 1))) : null)
       .attr("fill", "none").attr("stroke", p.col).attr("stroke-opacity", 0.8).attr("stroke-width", 2.2).attr("stroke-linecap", "round");
 
@@ -234,7 +234,10 @@ function render() {
 function drawSeen(g, ch, p, s, tee, e, t) {
   const to = ch ? Math.min(ch.t_obs, e.n - 1) : null;
   const moved = ch ? Math.hypot(e.ax[t] - e.ax[to], e.ay[t] - e.ay[to]) : 0;
-  const data = ch && t > to ? [{ to, moved }] : [];
+  // drawn only when the picture is visibly out of date (robot or block/ball moved since), so a run that
+  // stood still (sync) does not add an outline on top of its own pusher and block
+  const objMoved = ch ? Math.hypot(e.bx[Math.min(t, e.bx.length - 1)] - e.bx[to], e.by[Math.min(t, e.by.length - 1)] - e.by[to]) : 0;
+  const data = ch && t > to && (moved >= 3 || objMoved >= 3) ? [{ to, moved }] : [];
   const q = g.selectAll("g.sn").data(data).join((en) => {
     const k = en.append("g").attr("class", "sn");
     k.append("path").attr("class", "sb"); k.append("circle").attr("class", "sa"); k.append("line").attr("class", "sl");

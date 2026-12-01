@@ -52,7 +52,7 @@ Channel rankings follow Munzner [1] (based on Cleveland & McGill [2] and Heer & 
 ### B Latency Response (T1 compare trends)
 | Decision | Why | Source |
 |---|---|---|
-| Line + point marks; x = latency *d* on its true scale; y = metric minus the baseline's on the same start states (0 = baseline) | Position on a common scale is the most accurate magnitude channel, and drawing relative to the baseline is Gleicher's explicit-difference strategy. | [1][2][4][5] |
+| Line + point marks; x = latency *d* on its true scale; y = the metric itself (mean of three runs), the baseline drawn as a black reference line; the difference of the candidate is labelled. An absolute axis keeps a poor default baseline from making every line read as "better"; for the mean of paired runs the difference to the line equals the paired difference | Position on a common scale is the most accurate magnitude channel, and drawing relative to the baseline is Gleicher's explicit-difference strategy. | [1][2][4][5] |
 | Strategy = hue + shape, horizon = dash (solid 4, dashed 8, dash-dot 11) | All schedules in one frame so baseline and candidate are always comparable; shape is redundant so identity never depends on hue alone. | [1][13][14] |
 | Filled = unlikely chance (same test as A); dashed outline = not compared with this baseline; symbol = mean of the three runs, small hollow marks = each run | Fill encodes only significance, the outline only comparability, so the two never mix. | [5][7] |
 | Band = my latency; click = candidate, shift-click = baseline; legend hover highlights one strategy | Direct manipulation instead of pickers. | [15] |
@@ -62,7 +62,7 @@ Channel rankings follow Munzner [1] (based on Cleveland & McGill [2] and Heer & 
 |---|---|---|
 | One row per start state with outcome cells (baseline black, candidate orange; filled = success) and two narrow cells for the re-runs; ≈ where a schedule's runs disagree | Flips are visible as cells that break their band's pattern; the re-run cells show directly whether a flip repeats. | [1][11] |
 | Rows grouped by baseline → candidate change (rescued, lost, both ✓, both ✗) | Spatial region is the top-ranked channel for a categorical attribute; each band answers "which start states flip?". | [1] |
-| Dumbbell ● baseline → ● candidate of the header's question (idle, outdated plan or jump; for Success, the cost that separates the pair), band ticks = medians | T4: do failures come with larger costs? The outcome is already in the cells. | [4] |
+| Dumbbell ● baseline → ● candidate of the header's question (idle, outdated plan or jump; for Success, the cost that varies per start state: outdated plan for sync vs. async, because sync's idle share is fixed by the schedule), band ticks = medians | T4: do failures come with larger costs? The outcome is already in the cells. | [4] |
 | Footer: rescued / lost, how many flips repeat in all runs of both schedules, how many a plain re-run flips | An explicit reference for chance next to the counts. | [5] |
 | Brush rows → A and B recompute on the selected start states; click a row → D and E replay it | Cross-filtering checks whether a trend holds for a subset. | [12][15] |
 

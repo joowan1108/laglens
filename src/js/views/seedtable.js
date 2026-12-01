@@ -23,11 +23,22 @@ const COSTS = {
     axis: "jump at a chunk switch (px, mean per switch, log scale) →" },
 };
 // the cost that separates the two schedules of the pair: sync with latency pays by waiting, the others by jumps
+// Sync's idle share is fixed by the schedule (≈ d/(d+h)), the same in every start state, so against an
+// async schedule it would draw identical dumbbells: there C shows the outdated plan instead, which varies
+// per start state (async moves while it thinks, sync stands still). Two sync schedules differ by waiting.
 function autoCost() {
-  const waits = (id) => { const q = DATA.schedById.get(id); return q.strategy === "sync" && q.latency > 0; };
+  const sch = (id) => DATA.schedById.get(id);
+  const waits = (id) => sch(id).strategy === "sync" && sch(id).latency > 0;
+  const async_ = (id) => sch(id).strategy !== "sync";
+  if (waits(state.ref) || waits(state.cand)) return async_(state.ref) || async_(state.cand) ? "stale" : "idle";
   // when neither side has a jump (async d4 h11), the outdated plan is what they pay instead
-  return waits(state.ref) || waits(state.cand) ? "idle" : defined(state.ref, "jump_mean") || defined(state.cand, "jump_mean") ? "jump" : "stale";
+  return defined(state.ref, "jump_mean") || defined(state.cand, "jump_mean") ? "jump" : "stale";
 }
+const WHY = {
+  idle: "what a waiting schedule pays",
+  stale: "what async pays (sync's idle share is the same in every start state)",
+  jump: "what separates these two schedules",
+};
 // with a cost chosen in the header, C shows that cost; with "Success", the cost that separates the pair
 const BY_METRIC = { idle_frac_mean: "idle", think_motion_mean: "stale", jump_mean: "jump" };
 const costKey = () => BY_METRIC[state.metric] || autoCost();
@@ -181,7 +192,7 @@ function render() {
   svg.selectAll("text.dht").data([0]).join("text").attr("class", "dht").attr("x", dl).attr("y", top - 18).attr("font-size", 10.5).attr("font-weight", 700)
     .html(`<tspan fill="${COLOR.ref}">●</tspan> baseline → <tspan fill="${COLOR.cand}">●</tspan> candidate`);
   svg.selectAll("text.dht2").data([0]).join("text").attr("class", "dht2 axis-title").attr("x", dl).attr("y", top - 6).attr("font-size", 9)
-    .text(`${C.name}, in the same start state${BY_METRIC[state.metric] ? "" : ` · shown because it is ${C.who === "what sync pays" ? "what a waiting schedule pays" : "what separates these two schedules"}`}`);
+    .text(`${C.name}, in the same start state${BY_METRIC[state.metric] ? "" : ` · shown because it is ${WHY[ck]}`}`);
   const naSide = [["baseline", state.ref], ["candidate", state.cand]].filter(([, id]) => !defined(id, k)).map(([w_]) => w_);
   svg.selectAll("text.dna").data(naSide.length ? [0] : []).join("text").attr("class", "dna axis-title").attr("x", dr).attr("y", top - 18).attr("text-anchor", "end")
     .attr("font-size", 9).text(`${C.btn}: n/a for the ${naSide.join(" and ")}`)

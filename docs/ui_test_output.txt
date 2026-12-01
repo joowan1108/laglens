@@ -29,7 +29,7 @@ PASS  B shift-click sets reference
 PASS  B shows each of the three runs of every schedule as a small hollow mark (symbol = their mean)
 PASS  B tooltip gives the paired difference to the baseline
 PASS  B legend hover highlights one strategy
-PASS  C shows the cost the pair pays when the question is success (sync with latency: idle)
+PASS  C shows a cost that varies per start state when the question is success (sync vs. async: outdated plan, not sync's fixed idle share)
 PASS  the question in the header (Jump) changes A, B and C together
 PASS  costs are described, not tested: no frames in A
 PASS  undefined jump (async d4 h11) reads n/a in A's cell and ranking, B's note and C, with no 0 drawn

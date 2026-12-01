@@ -35,8 +35,8 @@ export function initPairs() {
   root = d3.select("#pairs");
   svg = root.append("svg");
   // hatch for the pairs that are not compared (see data.comparable)
-  svg.append("defs").append("pattern").attr("id", "nc").attr("patternUnits", "userSpaceOnUse").attr("width", 5).attr("height", 5)
-    .attr("patternTransform", "rotate(45)").append("rect").attr("width", 1.2).attr("height", 5).attr("fill", "#d4d4da");
+  svg.append("defs").append("pattern").attr("id", "nc").attr("patternUnits", "userSpaceOnUse").attr("width", 6).attr("height", 6)
+    .attr("patternTransform", "rotate(45)").append("rect").attr("width", 0.8).attr("height", 6).attr("fill", "#dcdce2");  // faint, so it never reads as the solid grey of "worse"
   noteSel = d3.select("#pairNote");
   // legend in one line above the matrix, so the matrix gets the whole panel
   // "my latency": keep only the schedules at one latency, plus sync d0 as the no-latency reference

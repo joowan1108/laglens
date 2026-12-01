@@ -73,8 +73,8 @@
     <p><b>Pain:</b> only success tables and videos; cannot tell waiting, outdated plans, jumps and chance apart.</p></div></div>
   <div class="persona"><img src="../slides/assets/persona_secondary.jpg"><div>
     <div class="n">Arjun Mehta <span class="small" style="font-weight:400">· secondary · 37 · ML platform engineer, Seoul</span></div>
-    <p><b>Goal:</b> his server hands each chunk over at a fixed latency budget; he must choose 200 or 400 ms and a default strategy.</p>
-    <p><b>Pain:</b> curves from other robots; no idea whether a difference is real. <b>Difference:</b> systems vs. policy expert; rates vs. episodes.</p></div></div>
+    <p><b>Goal:</b> his serving stack delivers every plan 200 ms after its picture; he must set one default strategy and <i>h</i> for customers whose robots handle still objects or moving ones.</p>
+    <p><b>Pain:</b> curves from other robots; no idea whether a difference is real or luck. <b>Difference:</b> systems vs. policy expert; a ranking (T1) vs. episodes (T2–T4).</p></div></div>
 </div>
 
 <h2>3 · Why: Task Abstraction</h2>
@@ -95,7 +95,7 @@
 <table>
   <tr><th style="width:17%">View (task)</th><th style="width:55%">Idiom — why</th><th>Interaction</th></tr>
   <tr><td><b>A</b> Pair Overview (T1, T2)</td><td><b>Matrix</b> baseline × candidate, colour = difference on the same start states (purple = better); <b>frame</b> = unlikely chance. An overview of all pairs, so the pair is chosen from the data, not from a drop-down. A <b>ranking strip</b> sorts the schedules at one latency.</td><td>click a cell = that pair everywhere; latency filter</td></tr>
-  <tr><td><b>B</b> Latency Response (T1)</td><td><b>Line chart</b>, x = <i>d</i>, y = difference to the baseline; shape + hue = strategy, dash = <i>h</i>; hollow marks = each run. Shows how each schedule degrades with latency.</td><td>click = candidate</td></tr>
+  <tr><td><b>B</b> Latency Response (T1)</td><td><b>Line chart</b>, x = <i>d</i>, y = success or cost (mean of three runs), black line = the baseline; shape + hue = strategy, dash = <i>h</i>; hollow marks = each run. Shows how each schedule degrades with latency.</td><td>click = candidate</td></tr>
   <tr><td><b>C</b> Paired Seed Table (T2, T4)</td><td><b>Table lens</b>, one row per start state grouped by flip; outcome cells per run (≈ = not repeatable) and a <b>dumbbell</b> of the cost, baseline → candidate.</td><td>click = replay; brush = select start states (A, B recompute)</td></tr>
   <tr><td><b>D</b> Workspace Replay (T3)</td><td>Both runs on <b>one map</b>: executed and planned paths, jumps in magenta, a dotted outline of what the plan's picture showed.</td><td>play, scrub</td></tr>
   <tr><td><b>E</b> Execution Timeline (T3)</td><td><b>Gantt lanes</b> think / act per run, jump bars, and the outcome curve on a shared time axis.</td><td>brush a window → D</td></tr>
@@ -136,7 +136,7 @@
     <figure><img src="fig_f4_shift.png"><figcaption><b>Figure 7.</b> C, PushT, naive d4 h4 → inpaint d4 h4, <i>show</i> = Jump: start states that naive fails (top band) have its longest jumps.</figcaption></figure>
   </div>
 </div>
-<p><b>Outcome.</b> At 400 ms with <i>h</i> = 4, Mara must use inpaint (62 % vs. 11 % for sync); from <i>h</i> = 8 on, her choice of strategy makes no detectable difference in PushT. For moving targets she avoids sync. Arjun learns that in a moving world 200 ms already costs sync (−24), while naive async shows no detectable loss even at 400 ms: the strategy matters more than the budget.</p>
+<p><b>Outcome.</b> At 400 ms with <i>h</i> = 4, Mara must use inpaint (62 % vs. 11 % for sync); from <i>h</i> = 8 on, her choice of strategy makes no detectable difference in PushT, and for moving targets she avoids sync. Arjun sets A to <i>d</i> = 2: in Catch the ranking marks all 6 async schedules as not distinguishable from the best and all sync schedules as worse; in PushT 4 schedules tie with the best. <b>Naive async with <i>h</i> = 8</b> is the best or tied with it in both tasks, at 200 and at 400 ms, so it becomes his default.</p>
 
 <h2>Limitations and Related Work</h2>
 <p class="small">Simulation only, one policy per task (PushT with a 10-step sampler), constant latency in 100 ms steps, and 30 start states; replays exist for run 0 only; no user study yet. RL visual analytics (DQNViz, DRLViz, Dynamics Explorer) inspect one agent's training or internals, and robot log viewers replay single runs; critical-difference diagrams rank methods with significance. LagLens combines a tested, paired comparison of execution schedules of one policy with a replay of the chunks behind each difference.</p>

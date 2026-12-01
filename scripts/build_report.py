@@ -191,6 +191,11 @@ def three_run_tokens(eps):
         at4 = sorted((f"{c}_d4_h{h}" for c in STRATS for h in HS), key=lambda x: -mean3(ep, x))
         t[f"{P}_BEST4"] = at4[0]
         t[f"{P}_TIE4"] = 1 + sum(Q(at4[0], x) >= 0.05 for x in at4[1:])
+        for d in (2, 4):  # which schedules tie with the best at d (the bar in A's ranking)
+            at = sorted((f"{c}_d{d}_h{h}" for c in STRATS for h in HS), key=lambda x: -mean3(ep, x))
+            ties = [x for x in at if x == at[0] or Q(at[0], x) >= 0.05]
+            t[f"{P}_TIES{d}"] = ties
+            t[f"{P}_TIE{d}"] = len(ties)
         t[f"{P}_I0_4"], t[f"{P}_I0Q_4"] = sgn(net("sync_d0_h4", "inpaint_d4_h4")), Q("sync_d0_h4", "inpaint_d4_h4")
     f2 = lambda v: f"{v:.3f}" if v >= 0.001 else "< 0.001"
     # --- the patterns the text states ---
@@ -204,6 +209,10 @@ def three_run_tokens(eps):
     assert C_("NGEI") == 6, "Catch: naive >= inpaint in every setting with latency"
     assert C_("NI_SIG") == 0, "Catch: no naive-inpaint pair framed"
     assert P_("NI_SIG") == 1, "PushT: only naive vs. inpaint at d4 h4 is framed"
+    # Arjun's outcome: in Catch at 200 ms the ties are exactly the six async schedules; naive h8 ties
+    # with the best in both tasks at d = 2 and 4
+    assert sorted(C_("TIES2")) == sorted(f"{c}_d2_h{h}" for c in ("naive", "inpaint") for h in HS), C_("TIES2")
+    assert all(f"naive_d{d}_h8" in t[f"{P}_TIES{d}"] for P in ("P", "C") for d in (2, 4)), "naive h8 ties with the best"
     assert P_("W2Q_11") < 0.05 and P_("W2Q_4") >= 0.05 and P_("W2Q_8") >= 0.05, "PushT: 200 ms costs sync only at h 11"
     assert P_("NI44Q") < 0.05 and P_("I0Q_4") < 0.05, "PushT h4: inpaint beats naive and sync d0"
     assert all(v < 0 for v in P_("W8_RUNS")) and P_("W8_R0")[0] < P_("W8_R0")[1], "PushT: sync d0 -> d4 h8 lower in every run"

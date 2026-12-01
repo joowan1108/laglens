@@ -85,15 +85,19 @@ function render() {
   const Mt = METRICS[state.metric], what = isS() ? "success" : Mt.btn.toLowerCase();
   for (const p of pts) p.re = p.reAbs.map((v) => v - base);
   noteSel.html(state.brushed
-    ? `${isS() ? "Success" : Mt.btn} minus the baseline's on the <b>${n} start states selected in C</b> (Esc clears)${isS() ? " · nothing filled: the selection was made from the outcomes" : ""}`
-    : `Point = that schedule's ${what} minus the baseline's on the same ${n} start states (mean of three runs) · ${isS() ? "filled = unlikely to be chance (FDR 5 %) · dashed outline = not compared with this baseline" : `<b>${Mt.label}</b>: higher = pays more (costs are described, not tested, so nothing is filled)`} · small hollow = each of its three runs · click = candidate, shift-click = baseline${naIds.length ? ` · <b>n/a</b> (no point) for ${naIds.map(label).join(", ")}: ${NA_JUMP}` : ""}`);
-  const m = { l: 40, r: 30, t: 10, b: 34 };
+    ? `${isS() ? "Success" : Mt.btn} on the <b>${n} start states selected in C</b>, black line = the baseline (Esc clears)${isS() ? " · nothing filled: the selection was made from the outcomes" : ""}`
+    : `Point = that schedule's ${what} (mean of three runs on the same ${n} start states); black line = the baseline · ${isS() ? "filled = unlikely to be chance (FDR 5 %) · dashed outline = not compared with this baseline" : `<b>${Mt.label}</b>: higher = pays more (costs are described, not tested, so nothing is filled)`} · small hollow = each of its three runs · click = candidate, shift-click = baseline${naIds.length ? ` · <b>n/a</b> (no point) for ${naIds.map(label).join(", ")}: ${NA_JUMP}` : ""}`);
+  const m = { l: 54, r: 30, t: 10, b: 34 };  // room for absolute tick labels ("100 %") next to the axis title
   const x = d3.scaleLinear().domain([-0.45, LATENCIES[LATENCIES.length - 1] + 0.45]).range([m.l, w - m.r]);
   // the scale covers exactly 0 … 100 % success, shifted so that the baseline sits at 0
   // costs have no natural range: the scale spans what the schedules and their re-runs reach
   const all = pts.flatMap((p) => [p.v, ...p.re]), pad = (d3.max(all) - d3.min(all)) * 0.08 || 1;
   const y = d3.scaleLinear().domain(isS() ? [Math.min(-base, d3.min(all)), Math.max(1 - base, d3.max(all))] : [Math.min(0, d3.min(all)) - pad, Math.max(0, d3.max(all)) + pad]).range([h - m.b, m.t]);
-  const ticks = isS() ? d3.range(-10, 11).map((k) => k * 0.2).filter((v) => v >= -base - 1e-9 && v <= 1 - base + 1e-9) : y.ticks(6);
+  // the axis reads in absolute terms (the baseline is a reference line, not the zero of the scale):
+  // positions are baseline + paired difference, which for the mean of three runs is the schedule's own mean
+  const ticks = isS() ? [0, 0.2, 0.4, 0.6, 0.8, 1].map((a) => a - base).filter((v) => v >= y.domain()[0] - 1e-9 && v <= y.domain()[1] + 1e-9)
+    : d3.scaleLinear().domain(y.domain().map((v) => v + base)).ticks(6).map((a) => a - base);
+  const absFmt = (v) => (Mt.pct ? `${Math.round((v + base) * 100)} %` : `${Math.round(v + base)}`);
 
   svg.selectAll("rect.pbg").data([0]).join("rect").attr("class", "pbg").attr("x", m.l).attr("y", m.t)
     .attr("width", w - m.l - m.r).attr("height", h - m.t - m.b).attr("fill", "#fafafb");
@@ -105,11 +109,11 @@ function render() {
   svg.selectAll("g.grid").data([0]).join("g").attr("class", "grid gridline").attr("transform", `translate(${m.l},0)`)
     .call(d3.axisLeft(y).tickValues(ticks).tickSize(-(w - m.l - m.r)).tickFormat("")).call((q) => q.select(".domain").remove());
   svg.selectAll("g.yax").data([0]).join("g").attr("class", "axis yax").attr("transform", `translate(${m.l},0)`)
-    .call(d3.axisLeft(y).tickValues(ticks).tickSize(3).tickFormat((v) => (Math.abs(v) < 1e-9 ? "0" : pts100(v))))
+    .call(d3.axisLeft(y).tickValues(ticks).tickSize(3).tickFormat(absFmt))
     .call((g) => g.select(".domain").remove());
   svg.selectAll("text.yt").data([0]).join("text").attr("class", "axis-title yt")
     .attr("transform", `translate(10,${(m.t + h - m.b) / 2}) rotate(-90)`).attr("text-anchor", "middle")
-    .text(isS() ? "success vs. baseline (points)" : `${Mt.btn.toLowerCase()} vs. baseline (${Mt.pct ? "points" : "px"}) · up = pays more`);
+    .text(isS() ? "success (mean of three runs)" : `${Mt.btn.toLowerCase()} (${Mt.pct ? "%" : "px"}, mean of three runs) · up = pays more`);
   svg.selectAll("g.xax").data([0]).join("g").attr("class", "axis xax").attr("transform", `translate(0,${h - m.b})`)
     .call(d3.axisBottom(x).tickValues(LATENCIES).tickSize(3).tickFormat((d) => (d === state.dfocus ? `${d} = my latency` : d))).call((q) => q.select(".domain").attr("stroke", "#c9c9cf"));
   svg.selectAll("line.zero").data([0]).join("line").attr("class", "zero").attr("x1", m.l).attr("x2", w - m.r)
@@ -198,7 +202,7 @@ function render() {
     .text((r) => (r.k === "cand" && Math.abs(y(0) - y(r.p.v)) > 16 ? pts100(r.p.v) : ""));
 
   // the zero-line label goes to the side away from the baseline's own point
-  const zText = `0 = baseline (${fmtMetric(state.metric, base)}${isS() ? " success" : Mt.pct ? " idle" : " px"})`;
+  const zText = `baseline ${fmtMetric(state.metric, base)}${isS() ? " success" : Mt.pct ? " idle" : " px"}`;
   const zw = zText.length * 5.3;
   const spots = [];
   for (const below of [false, true]) for (const left of [true, false]) {

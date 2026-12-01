@@ -147,7 +147,7 @@ with sync_playwright() as p:
     pg.mouse.move(5, 5)
 
     # C: the chosen pair only; cell click opens a start state; dumbbells = largest jump; brush -> A, B
-    ok("C shows the cost the pair pays when the question is success (sync with latency: idle)", "idle" in pg.inner_text("#seedtable") and "idle" in pg.inner_text("#seedControls"))
+    ok("C shows a cost that varies per start state when the question is success (sync vs. async: outdated plan, not sync's fixed idle share)", "moved while a plan was computed" in pg.inner_text("#seedtable") and "outdated plan" in pg.inner_text("#seedControls"))
     v0 = pg.evaluate("d3.select(document.querySelector('#pairs rect.cur')).datum().v")
     pg.click("#metricSeg button:has-text('Jump')"); pg.wait_for_timeout(300)
     ok("the question in the header (Jump) changes A, B and C together", S("metric") == "jump_mean" and "mean per switch" in pg.inner_text("#seedtable")
