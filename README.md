@@ -47,7 +47,7 @@ python scripts/catch_task.py train        # Catch-the-ball policy (≈ 4 min CPU
 ./scripts/run_shown_grid.sh               # the 21 shown schedules × 3 runs for both tasks -> data/runs/, data/runs_catch/
 # (./scripts/run_grid.sh is the first, larger PushT grid: 46 schedules × 50 seeds, kept as raw logs)
 # build_dataset.py keeps d ∈ {0,2,4} × h ∈ {4,8,11}, runs 0–2 and seeds 1000–1029 for both tasks
-python3 scripts/build_dataset.py          # -> src/data/
+python3 scripts/build_dataset.py          # -> src/data/ (incl. checks.json: the check run drawn in B)
 python3 scripts/verify_dataset.py         # requirement check, -> docs/dataset_verification.txt
 ```
 

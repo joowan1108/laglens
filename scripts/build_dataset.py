@@ -149,9 +149,32 @@ def build(task, RAW, OUT):
     print(f"{task}: {len(files)} schedules, {len(rows)} episodes written to {OUT}")
 
 
+def checks():
+    """The check run of the report's Finding 2 (not a schedule of the grid): PushT sync without latency
+    that skips the first 4 actions of every plan (generate_rollouts.py --sync-skip 4), three runs on the
+    same start states. B draws it at d = 0; only success per run is exported (src/data/checks.json)."""
+    raw = os.path.join(os.path.dirname(__file__), "..", "data", "control_sync_skip4")
+    out = os.path.join(os.path.dirname(__file__), "..", "src", "data", "checks.json")
+    if not os.path.isdir(raw):
+        print("checks: raw logs not present, keeping", out); return
+    res = {}
+    for h in HORIZONS:
+        runs = []
+        for x in ("", "_r1", "_r2"):
+            R = json.load(open(os.path.join(raw, f"sync_d0_h{h}{x}.json")))
+            E = [e for e in R["episodes"] if e["seed"] <= SEED_MAX]
+            assert R.get("sync_skip") == 4 and len(E) == N_SEEDS
+            runs.append(round(sum(e["success"] for e in E) / len(E), 4))
+        res[str(h)] = runs
+    with open(out, "w") as fo:
+        json.dump({"skip4": {"label": "sync without latency, skipping the first 4 actions of every plan", "success_runs": res}}, fo, indent=1)
+    print("checks:", res)
+
+
 def main():
     for task, raw, out in TASKS:
         build(task, raw, out)
+    checks()
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@ import { state, update, bus, DEFAULTS, guards } from "./state.js";
 import { DATA, TASKS, loadBase, loadRun, comparable, atLatency, whyNot, STRAT_SHORT } from "./data.js";
 import { METRICS, STRAT_COLOR, STRAT_GLYPH, COLOR } from "./util.js";
 import { initResponse, resizeResponse } from "./views/response.js";
-import { initPairs, resizePairs } from "./views/pairs.js";
+import { initPairs, resizePairs, adjustedInterval, flips } from "./views/pairs.js";
 import { initSeedTable, resizeSeedTable, rebuildColumns } from "./views/seedtable.js";
 import { initWorkspace, resizeWorkspace, step, togglePlay } from "./views/workspace.js";
 import { initTimeline, resizeTimeline } from "./views/timeline.js";
@@ -137,7 +137,7 @@ const TOUR = [
       Every schedule (strategy × <i>d</i> × <i>h</i>) ran <b>three times</b> from the <b>same 30 start states</b>, on PushT and Catch the ball.` },
   { sel: "#topbar", t: "One pair, one question", body: `Every view shows the same two schedules: the <b>baseline</b> (black) and the <b>candidate</b> (orange), named at the top with their strategy symbol (● sync, ■ naive, ◆ inpaint). <b>show</b> picks what A–C display: success, or one of the costs (idle, outdated plan, jump).` },
   { sel: "#pA", t: "A · which two schedules differ?", body: `A table at <b>my latency</b> (d = 2 or 4, chosen above it), one row per strategy and <i>h</i>. The <b>triangle</b> compares the schedules at that latency (rows = candidate, columns = baseline, as labelled); <b>vs. d0</b> compares each with sync without latency, i.e. what the latency costs. <span style="color:#5e3c99;font-weight:700">Purple</span> = the candidate succeeds more often; a dark <b>frame</b> = unlikely to be chance (three runs, corrected for all pairs). <b>Click a cell</b> to compare that pair, <b>⇄ swap</b> to turn it round. The last column shows each schedule's success; ▌ = not distinguishable from the best.` },
-  { sel: "#pB", t: "B · how does it change with latency?", body: `Success (or cost) against latency <i>d</i>, for the baseline's and the candidate's schedules only (their strategy and <i>h</i> at every latency); the black line is the baseline. Small hollow marks = each of the three runs, the spread chance alone produces. Choose other schedules in A.` },
+  { sel: "#pB", t: "B · how does it change with latency?", body: `Success (or cost) against latency <i>d</i>, for the baseline's and the candidate's schedules only (their strategy and <i>h</i> at every latency); the black line is the baseline. Small hollow marks = each of the three runs, the spread chance alone produces; the orange band = the plausible range of the candidate's difference (missing the black line = unlikely to be chance). In PushT, ★ = a check run without latency that skips the first 4 actions. Choose other schedules in A.` },
   { sel: "#pC", t: "C · which start states flip?", body: `One row per start state, the ones whose outcome flips first. Wide cell = run 0, narrow cells = the two re-runs; <b>≈</b> = not the same outcome in every run, so that flip may be chance. Right: what each schedule paid there. <b>Click a cell</b> to replay that run; drag on the right to select start states (A and B recompute).` },
   { sel: "#pD", t: "D · where does it go wrong?", body: `Both robots from the chosen start state on one board, opened at the moment that most likely explains the pair: the plan being executed (solid), the planned rest (dashed), where things were when the plan was made (dotted), and <span style="color:#c2185b;font-weight:700">jumps</span> when a plan switches. Switch the replayed run at the top.` },
   { sel: "#pE", t: "E · when does it wait or jump?", body: `A shared time axis: when the policy thinks, when the robot acts or waits (hatched), each jump next to an ordinary step (grey), and how each run ends. Drag to select a time window for D.<p class="muted">Keys: ←/→ step, space play/pause, Esc clears the time window and the selection.</p>` },
@@ -243,7 +243,7 @@ async function main() {
   window.addEventListener("resize", resizeAll);
   resizeAll();  // after the first layout (notes and legends may wrap once text is in place)
   if (document.fonts) document.fonts.ready.then(resizeAll);
-  window.LagLens = { state, update, DATA }; // for scripted screenshots / tests
+  window.LagLens = { state, update, DATA, adjustedInterval, flips }; // for scripted screenshots / tests
 }
 
 main().catch((err) => {

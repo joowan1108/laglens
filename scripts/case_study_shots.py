@@ -24,13 +24,13 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 
 SHOTS = [
     # (file, query, [panel selectors] or None for the whole page, optional JS to run before capture)
-    ("image.png", "ref=inpaint_d4_h4&cand=naive_d4_h4&seed=1017&t=160&win=150,190", None, None),
-    ("fig_overview.png", "ref=inpaint_d4_h4&cand=naive_d4_h4&seed=1017&t=160&win=150,190", None, None),
+    ("image.png", "ref=naive_d4_h4&cand=inpaint_d4_h4&seed=1018&t=208&win=194,224", None, None),
+    ("fig_overview.png", "ref=naive_d4_h4&cand=inpaint_d4_h4&seed=1018&t=208&win=194,224", None, None),
     ("fig_pairs.png", "ref=sync_d4_h4&cand=inpaint_d4_h4", ["#pA", "#pB"], None),
     ("fig_f1_response.png", "ref=sync_d0_h8&cand=inpaint_d4_h8", ["#pB"], None),
     ("fig_catch_pairs.png", "task=catch&ref=sync_d0_h4&cand=naive_d4_h4", ["#pB"], None),
     ("fig_f5_catch.png", "task=catch&ref=sync_d4_h4&cand=inpaint_d4_h4&seed=1010&t=20", ["#pD"], None),
-    ("fig_f3_replay.png", "ref=inpaint_d4_h4&cand=naive_d4_h4&seed=1017&t=160&win=150,190", ["#pD", "#pE"], None),
+    ("fig_f3_replay.png", "ref=inpaint_d4_h4&cand=naive_d4_h4&seed=1018&t=208&win=194,224", ["#pD", "#pE"], None),
     ("fig_f4_shift.png", "ref=naive_d4_h4&cand=inpaint_d4_h4&seed=1017", ["#pC"], None),
 ]
 
@@ -46,9 +46,11 @@ with sync_playwright() as p:
         pg.on("pageerror", lambda e: errs.append(str(e)))
     for name, q, sels, js in SHOTS:
         # A's cells need the full width: the A + B figure is taken at 1920 too
-        pg = full if sels is None or "#pA" in sels else part
+        # the report's Figure 1 is the whole interface at 1440 px, where its text is larger relative to the
+        # page; image.png (the submission image) stays at 1920 px
+        pg = part if name == "fig_overview.png" else full if sels is None or "#pA" in sels else part
         # C alone gets a taller window, so its 30 rows are tall enough to read in print
-        part.set_viewport_size({"width": 1440, "height": 1250 if sels == ["#pC"] else 900})
+        part.set_viewport_size({"width": 1440, "height": 1080 if sels == ["#pC"] else 900})
         pg.goto(f"http://127.0.0.1:{port}/index.html?noguide&{q}")
         pg.wait_for_function("window.LagLens && document.querySelectorAll('#timeline svg .bars rect').length > 5", timeout=30000)
         pg.wait_for_timeout(900)

@@ -25,6 +25,7 @@ PASS  a comparable choice clears the notice
 PASS  B draws only the baseline's and the candidate's series (their strategy and h), no other schedules and no dashed outlines
 PASS  B puts the baseline chosen in A on the zero line
 PASS  a latency-cost cell sets the lower latency as baseline, and B's values change with it
+PASS  the plausible range agrees with the frames for all 102 compared pairs (it misses 0 exactly when the pair is framed)
 PASS  B marks the candidate's distance to the baseline, with its 95 % interval as a band
 rendered marks: {'#response g.pm': 5, '#seedtable rect.c': 60, '#seedtable g.db, #seedtable text.dconst': 30, '#workspace g.wp': 2, '#pairs rect.pc': 45, '#timeline .bars rect': 37, '#timeline .think rect': 37}
 PASS  all five views rendered (A matrix, B curves, C cells + dumbbells, D board, E tracks)

@@ -10,7 +10,7 @@
 import { state, update, bus } from "../state.js";
 import { DATA, STRATEGIES, STRAT_LABEL, STRAT_SHORT, LATENCIES, HORIZONS, label, aggregate, aggregateRuns, missingReason, reruns, whyNot, defined } from "../data.js";
 import { COLOR, STRAT_COLOR, STRAT_SYMBOL, METRICS, fmtMetric, showTip, hideTip, size, NA_JUMP } from "../util.js";
-import { flips, testLine } from "./pairs.js";
+import { flips, testLine, adjustedInterval, chanceWords } from "./pairs.js";
 
 let root, svg, noteSel;
 // what each strategy does while the policy computes the next chunk (legend hover)
@@ -50,6 +50,9 @@ function legend() {
   lg.append("span").attr("class", "li").attr("title", "execution horizon h: how many actions of each chunk are executed before switching to the next chunk")
     .html(hs.map((hz) => `<svg width="13" height="8"><line x1="0" x2="13" y1="4" y2="4" stroke="#555" stroke-width="2"${DASH[hz] ? ` stroke-dasharray="${DASH[hz]}"` : ""}/></svg>h${hz}`).join(" "));
   lg.append("span").attr("class", "li muted").attr("title", "every schedule was run two more times from the same start states (only the sampling noise of the policy differs): the spread of the three results is what chance alone does").html('<svg width="10" height="16"><line x1="5" x2="5" y1="2" y2="14" stroke="#777" stroke-width="1"/><circle cx="5" cy="3" r="2.2" fill="#fff" stroke="#777"/><circle cx="5" cy="12" r="2.2" fill="#fff" stroke="#777"/></svg>each run');
+  if (DATA.checks?.skip4 && isS() && !state.brushed) lg.append("span").attr("class", "li muted")
+    .attr("title", "check run, not a schedule: sync without latency that skips the first 4 actions of every plan (as async does at d = 4), three runs")
+    .html(`<svg width="12" height="12"><path transform="translate(6,6)" d="${d3.symbol(d3.symbolStar, 46)()}" fill="#55555c"/></svg>d0, first 4 skipped`);
 }
 
 function points() {
@@ -97,13 +100,16 @@ function render() {
   for (const p of pts) p.re = p.reAbs.map((v) => v - base);
   noteSel.html(state.brushed
     ? `${isS() ? "Success" : Mt.btn} on the <b>${n} start states selected in C</b>, black line = the baseline (Esc clears)${isS() ? " · nothing filled: the selection was made from the outcomes" : ""}`
-    : `Lines = the baseline's and the candidate's schedules at every latency · point = ${what}, mean of three runs on ${n} start states; small hollow = each run · orange band = 95 % interval of the candidate's difference to the baseline (black line) · ${isS() ? "filled = beyond chance (FDR 5 %)" : "higher = pays more (not tested)"} · grey point: <i>d</i> = 0, the same for every strategy${naIds.length ? ` · <b>n/a</b> for ${naIds.map(label).join(", ")} (no jump: every chunk runs to its end)` : ""}`);
+    : `Lines = the baseline's and the candidate's schedules at every latency · point = ${what}, mean of three runs on ${n} start states; small hollow = each run · ${isS() ? "orange band = plausible range of the candidate's difference to the baseline (black line), counting all pairs compared; filled = it misses the line: unlikely to be chance" : "orange band = 95 % range of the candidate's difference to the baseline (black line) · higher = pays more (not tested)"} · grey point: <i>d</i> = 0, the same for every strategy${naIds.length ? ` · <b>n/a</b> for ${naIds.map(label).join(", ")} (no jump: every chunk runs to its end)` : ""}`);
   const { w, h } = measure();
   const m = { l: 54, r: 30, t: 10, b: 34 };  // room for absolute tick labels ("100 %") next to the axis title
   const x = d3.scaleLinear().domain([-0.45, LATENCIES[LATENCIES.length - 1] + 0.45]).range([m.l, w - m.r]);
   // the scale covers exactly 0 … 100 % success, shifted so that the baseline sits at 0
-  // costs have no natural range: the scale spans what the schedules and their re-runs reach
-  const all = pts.flatMap((p) => [p.v, ...p.re]), pad = (d3.max(all) - d3.min(all)) * 0.08 || 1;
+  // costs have no natural range: the scale spans what the drawn series (the pair's strategy and h, and
+  // sync d0 where an async series starts) and their re-runs reach, so two flat lines are not squashed
+  const pk0 = new Set([state.ref, state.cand].map((id) => DATA.schedById.get(id)).filter(Boolean).map((q) => `${q.strategy}${q.horizon}`));
+  const shownPts = pts.filter((p) => pk0.has(`${p.strat}${p.h}`) || (p.strat === "sync" && p.d === 0 && [...pk0].some((k) => k.endsWith(String(p.h)))));
+  const all = (shownPts.length ? shownPts : pts).flatMap((p) => [p.v, ...p.re]), pad = (d3.max(all) - d3.min(all)) * 0.08 || 1;
   const y = d3.scaleLinear().domain(isS() ? [Math.min(-base, d3.min(all)), Math.max(1 - base, d3.max(all))] : [Math.min(0, d3.min(all)) - pad, Math.max(0, d3.max(all)) + pad]).range([h - m.b, m.t]);
   // the axis reads in absolute terms (the baseline is a reference line, not the zero of the scale):
   // positions are baseline + paired difference, which for the mean of three runs is the schedule's own mean
@@ -191,6 +197,27 @@ function render() {
     .on("mousemove", (ev, p) => showTip(ev, tipHtml(p)))
     .on("mouseleave", hideTip);
 
+  // Finding 2's check run (PushT, success, all start states): sync without latency that skips the first 4
+  // actions of every plan, drawn at d = 0 next to the series with the same h. At h = 4 it separates the two
+  // things latency changes together for async: skipping the first actions, and acting while thinking.
+  const hzs = [...new Set([...pairKeys].map((k) => +k.match(/\d+$/)[0]))];
+  const chk = isS() && !state.brushed && DATA.checks?.skip4 ? hzs.filter((hz) => DATA.checks.skip4.success_runs[hz]).map((hz) => {
+    const r = DATA.checks.skip4.success_runs[hz];
+    return { hz, abs: d3.mean(r), v: d3.mean(r) - base, re: r.map((q) => q - base), raw: r };
+  }) : [];
+  const ckx = x(0) + 16;
+  const cg = svg.select("g.marks").selectAll("g.chk").data(chk, (c) => c.hz).join((en) => {
+    const q = en.append("g").attr("class", "chk").style("cursor", "help");
+    q.append("line"); q.append("g").attr("class", "re"); q.append("path"); q.append("text"); return q;
+  }).attr("transform", `translate(${ckx},0)`);
+  cg.select("line").attr("y1", (c) => y(d3.min(c.re))).attr("y2", (c) => y(d3.max(c.re))).attr("stroke", "#77777f").attr("stroke-opacity", 0.6);
+  cg.select(".re").selectAll("circle").data((c) => c.re).join("circle").attr("cy", (v) => y(v)).attr("r", 2.2).attr("fill", "#fafafb").attr("stroke", "#77777f");
+  cg.select("path").attr("transform", (c) => `translate(0,${y(c.v)})`).attr("d", d3.symbol(d3.symbolStar, 70)()).attr("fill", "#55555c").attr("stroke", "#fff").attr("stroke-width", 0.6);
+  cg.select("text").attr("x", 8).attr("y", (c) => y(c.v) + 3.5).attr("font-size", 9.5).attr("font-weight", 700).attr("fill", "#55555c")
+    .attr("stroke", "#fafafb").attr("stroke-width", 3).attr("paint-order", "stroke").text((c) => (hzs.length > 1 ? `skip 4 · h${c.hz}` : "skip 4"));
+  cg.on("mousemove", (ev, c) => showTip(ev, `<b>check run</b> (not a schedule): sync <b>without latency</b> that skips the first 4 actions of every plan, h = ${c.hz}<br>success ${Math.round(c.abs * 100)} % (runs ${c.raw.map((q) => Math.round(q * 100)).join(", ")} %)<br><span class="k">async at d = 4 also skips 4 actions, but acts while thinking; this point skips them without any latency</span>`))
+    .on("mouseleave", hideTip);
+
   // baseline (on the zero line) and candidate: rings with a word, and the candidate's distance
   // to the zero line, which is the value of the current cell in A
   const rings = [{ id: state.ref, k: "ref", t: "baseline", col: COLOR.ref }, { id: state.cand, k: "cand", t: "candidate", col: COLOR.cand }]
@@ -203,7 +230,10 @@ function render() {
   // the 95 % interval of the candidate's paired difference, drawn along its line to the baseline: where
   // it crosses the black line, the data are compatible with no difference
   const candP = rings.find((q) => q.k === "cand")?.p;
-  const ciC = candP && state.cand !== state.ref ? aggregateRuns(state.cand, state.metric, state.brushed, state.ref) : null;
+  // success: the interval adjusted for all compared pairs, so it misses the baseline exactly when the
+  // point is filled; costs (not tested) and selections: the plain 95 % interval
+  const adj = isS() && candP && state.cand !== state.ref ? adjustedInterval(state.ref, state.cand, state.brushed) : null;
+  const ciC = candP && state.cand !== state.ref ? (adj ? { lo: adj.lo / 100, hi: adj.hi / 100 } : aggregateRuns(state.cand, state.metric, state.brushed, state.ref)) : null;
   rg.select("rect.ci").attr("display", (r) => (r.k === "cand" && ciC && ciC.lo !== null ? null : "none"))
     .attr("x", -4).attr("width", 8).attr("rx", 2)
     .attr("y", () => (ciC && ciC.hi !== null ? y(ciC.hi) - y(candP.v) : 0))
@@ -260,7 +290,7 @@ function tipHtml(p) {
   else {
     html += `<br><span class="k">vs baseline:</span> <b>${pts100(p.v)} ${METRICS[state.metric].pct ? "points" : "px"}</b> <span class="k">on the same start states</span>`;
     if (p.f && !p.f.comparable) html += `<br>${testLine(p.f)} · <b>not tested</b>: ${whyNot(state.ref, p.id)} (read it along its own line; it cannot be chosen as candidate)`;
-    else if (p.f) html += `<br>${testLine(p.f)} · <b>${state.brushed ? "no test on a selection made from the outcomes" : p.sig ? "unlikely to be chance" : `not established with ${p.f.n} start states × ${p.f.nr} runs`}</b>`;
+    else if (p.f) html += `<br>${state.brushed ? "<b>no test</b> on a selection made from the outcomes" : chanceWords(p.f)}<br>${testLine(p.f)}`;
   }
   if (p.reAbs.length) html += `<br><span class="k">its three runs:</span> ${p.reAbs.map((v) => fmtMetric(state.metric, v)).join(", ")} <span class="k">(hollow marks)</span>`;
   if (p.strat !== "sync" && p.d === 0) html += `<br><span class="k">${missingReason(p.strat, 0, p.h)}</span>`;

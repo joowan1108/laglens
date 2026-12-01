@@ -150,6 +150,39 @@ def fdr3(ep):
     return base, pairs, {pairs[i]: q[i] for i in range(m)}
 
 
+def adj_interval(ep, a, b):
+    """The interval the interface draws (pairs.adjustedInterval): the shifts that the exact sign-flip test
+    does not reject at the Benjamini-Hochberg level 0.05 R / m, so it excludes 0 exactly when the pair is
+    framed. Returns (mean, lo, hi) in percentage points of success, candidate b minus baseline a."""
+    _, pairs, q = fdr3(ep)
+    m, R = len(pairs), sum(v < 0.05 for v in q.values())
+    lvl = 0.05 * max(R, 1) / m
+    d = [k3(ep, b, s) - k3(ep, a, s) for s in ep[a]]
+    n, A0 = len(d), sum(d)
+    dist = {(0, 0): 1}
+    for x in d:
+        nd = {}
+        for (aa, bb), c in dist.items():
+            for sgn in (1, -1):
+                k_ = (aa + sgn * x, bb + sgn); nd[k_] = nd.get(k_, 0) + c
+        dist = nd
+    tot = sum(dist.values())
+    def p_at(delta):
+        obs = abs(A0 / 3 - n * delta) - 1e-9
+        return sum(c for (aa, bb), c in dist.items() if abs(aa / 3 - delta * bb) >= obs) / tot
+    mean, step = A0 / 3 / n, 0.0025
+    lo = hi = mean
+    k_ = 0
+    while mean - 0.7 + k_ * step <= mean + 0.7:
+        dl = mean - 0.7 + k_ * step; k_ += 1
+        if p_at(dl) > lvl: lo, hi = min(lo, dl), max(hi, dl)
+    lo, hi = lo - step / 2, hi + step / 2
+    if p_at(0) > lvl: lo, hi = min(lo, 0), max(hi, 0)
+    elif mean > 0: lo = max(lo, 0.0005)
+    else: hi = min(hi, -0.0005)
+    return 100 * mean, 100 * lo, 100 * hi
+
+
 def three_run_tokens(eps):
     """The findings, stated on all three runs (as A frames them); the build stops if a stated pattern fails."""
     t = {}
@@ -256,17 +289,14 @@ def three_run_tokens(eps):
             nv = f"naive_d{d}_h8"
             if best == nv:
                 gap.append((0, 0, 0)); continue
-            dd = [100 * (k3(e, nv, s) - k3(e, best, s)) / 3 for s in e[nv]]
-            mu, hw = st.mean(dd), 1.96 * st.stdev(dd) / len(dd) ** 0.5
-            gap.append((mu, mu - hw, mu + hw))
+            gap.append(adj_interval(e, best, nv))
     t["N8_GAP_MIN"], t["N8_GAP_MAX"] = f"{-max(g[0] for g in gap):.0f}", f"{-min(g[0] for g in gap):.0f}"
     t["N8_LO"] = f"{-min(g[1] for g in gap):.0f}"
     # intervals for what is "not detected": paired difference per start state (mean of three runs), 95 % interval
     sg = lambda v: f"+{v}" if v > 0 else f"−{-v}" if v < 0 else "±0"
-    def ci3(e, a, b):
-        dd = [100 * (k3(e, b, s_) - k3(e, a, s_)) / 3 for s_ in e[a]]
-        mu, hw = st.mean(dd), 1.96 * st.stdev(dd) / len(dd) ** 0.5
-        return round(mu), round(mu - hw), round(mu + hw)
+    def ci3(e, a, b):  # the plausible range A and B show (adjusted for all compared pairs)
+        mu, lo, hi = adj_interval(e, a, b)
+        return round(mu), round(lo), round(hi)
     cn = [ci3(eps["catch"], f"sync_d0_h{h}", f"naive_d4_h{h}") for h in HS]
     t["C_N0_RNG"] = f"{sg(cn[0][0])}, {sg(cn[1][0])} and {sg(cn[2][0])}"
     t["C_N0_LO"] = -min(c[1] for c in cn)
@@ -376,21 +406,25 @@ def report_tokens():
     t["P_G_I0"], t["P_L_I0"] = flips(ep, "sync_d0_h4", "inpaint_d4_h4")
     i0 = qq.get(("inpaint_d4_h4", "sync_d0_h4"), qq.get(("sync_d0_h4", "inpaint_d4_h4")))
     t["N_EP0"] = f"{sum(r['replicate'] == '0' for e in eps.values() for s in e.values() for r in s.values()):,}"
-    # PushT seed 1017: naive d4 h4 (fails) vs. inpaint d4 h4 (succeeds)
+    # Finding 3's episode: a PushT start state where naive d4 h4 fails in all three runs and inpaint d4 h4
+    # succeeds in all three, so the episode shows a failure that repeats (run 0 is replayed)
     run = lambda task, sid, seed: next(e for e in json.load(open(TASK_RUNS[task] / f"{sid}.json"))["episodes"] if e["seed"] == seed)
-    dist = lambda a, b: math.hypot(a[0] - b[0], a[1] - b[1])
-    N, I = run("pusht", "naive_d4_h4", 1017), run("pusht", "inpaint_d4_h4", 1017)
-    seam = lambda e, tt: round(next(x["gap"] for x in e["seams"] if x["t"] == tt))
-    t["S17_J140"], t["S17_J156"], t["S17_J160"] = seam(N, 140), seam(N, 156), seam(N, 160)
-    t["S17_JI_MAX"] = round(max(x["gap"] for x in I["seams"] if 150 <= x["t"] <= 190))
-    t["S17_C150"], t["S17_C160"], t["S17_C168"] = (round(100 * N["cov"][k]) for k in (150, 160, 168))
-    t["S17_CEND"] = round(100 * max(N["cov"][168:]))
-    t["S17_FIN_I"] = I["n"]
-    t["S17_N3"], t["S17_I3"] = k3(eps["pusht"], "naive_d4_h4", 1017), k3(eps["pusht"], "inpaint_d4_h4", 1017)
-    assert N["success"] == 0 and I["success"] == 1 and t["S17_N3"] == 2  # caption: naive fails here only in run 0
-    mv = lambda e: round(next(dist((e["ax"][c["t_avail"]], e["ay"][c["t_avail"]]), (e["ax"][c["t_obs"]], e["ay"][c["t_obs"]])) for c in e["chunks"] if c["exec"] and c["exec"][0] == 160))
-    t["S17_MV_N"], t["S17_MV_I"] = mv(N), mv(I)
-    t["S17_TM_N"], t["S17_TM_I"] = (f"{float(ep[s][1017]['think_motion_mean']):.0f}" for s in ("naive_d4_h4", "inpaint_d4_h4"))
+    same3 = [s_ for s_ in ep["naive_d4_h4"] if k3(eps["pusht"], "naive_d4_h4", s_) == 0 and k3(eps["pusht"], "inpaint_d4_h4", s_) == 3]
+    F3 = 1018
+    assert F3 in same3, same3
+    t["F3_SEED"], t["F3_NSAME"] = F3, len(same3)
+    N, I = run("pusht", "naive_d4_h4", F3), run("pusht", "inpaint_d4_h4", F3)
+    cov = lambda e, k: e["cov"][min(k, len(e["cov"]) - 1)]
+    # the moment: after t = 150, the run of chunk switches each followed by a drop of the coverage
+    drops = [q for q in N["seams"] if q["t"] >= 150 and cov(N, q["t"] - 4) - cov(N, q["t"] + 8) >= 0.2]
+    t["F3_T0"], t["F3_T1"] = drops[0]["t"], drops[-1]["t"]
+    t["F3_NJ"] = len(drops)
+    t["F3_JMIN"], t["F3_JMAX"] = round(min(q["gap"] for q in drops)), round(max(q["gap"] for q in drops))
+    t["F3_C0"], t["F3_C1"] = round(100 * cov(N, drops[0]["t"] - 4)), round(100 * cov(N, drops[-1]["t"] + 8))
+    t["F3_JI_MAX"] = round(max(x["gap"] for x in I["seams"]))
+    t["F3_FIN_I"] = I["n"]
+    t["F3_TMID"] = drops[len(drops) // 2]["t"]
+    assert t["F3_C0"] >= 85 and t["F3_C1"] <= 10 and t["F3_JMIN"] > 2 * t["F3_JI_MAX"], "naive's jumps there dwarf any of inpaint's; the T falls out of the goal"
     # C with baseline naive d4 h4, candidate inpaint d4 h4 (mean jump per switch)
     Nn, Ii = ep["naive_d4_h4"], ep["inpaint_d4_h4"]
     t["F5_G"], t["F5_L"] = flips(ep, "naive_d4_h4", "inpaint_d4_h4")

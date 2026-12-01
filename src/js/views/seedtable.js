@@ -115,7 +115,7 @@ function render() {
   d3.select("#seedNote").html(`run 0: <b>${cnt.get("gain") || 0} rescued</b>, <b>${cnt.get("loss") || 0} lost</b> of ${DATA.seeds.length} start states
     ${nRe ? `· <b>${solid} of these ${flipsN.length} flips</b> come back in all ${nRe + 1} runs of both schedules; <b>≈</b> marks the others · a plain re-run alone flips ${f1(fr)} (baseline) and ${f1(fc)} (candidate) · <b>all ${T.nr} runs: ${T.better} better, ${T.worse} worse</b>${T.comparable ? (T.sig ? " (framed in A)" : " (not established)") : ""}` : ""}`);
   const ck = costKey(), C = COSTS[ck], k = C.k;
-  ctrSel.select(".ctext").html(`row = start state · <span class="sw okb"></span><span class="sw okc"></span> success under baseline / candidate, empty = failure${nRe ? " · narrow = run again (click any cell to replay that run)" : ""} · right: what each run paid (<b>${C.btn.toLowerCase()}</b>${BY_METRIC[state.metric] ? "" : `, chosen because the question is success: ${WHY[ck]}`})`);
+  ctrSel.select(".ctext").html(`row = start state · <span class="sw okb"></span><span class="sw okc"></span> success under baseline / candidate, empty = failure${nRe ? " · narrow = run again (click any cell to replay that run)" : ""} · right: what each run paid`);
   const { w, h } = size(root.node());
   svg.attr("width", w).attr("height", h);
   const top = 52, bottom = 30, left = 34;

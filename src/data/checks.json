@@ -1,0 +1,22 @@
+{
+ "skip4": {
+  "label": "sync without latency, skipping the first 4 actions of every plan",
+  "success_runs": {
+   "4": [
+    0.5333,
+    0.4667,
+    0.6
+   ],
+   "8": [
+    0.6,
+    0.6333,
+    0.6667
+   ],
+   "11": [
+    0.7333,
+    0.6333,
+    0.4667
+   ]
+  }
+ }
+}

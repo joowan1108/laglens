@@ -94,6 +94,8 @@ export function atLatency(id, d) {
 export async function loadBase(task = "pusht") {
   const dir = TASKS[task].dir;
   const [eps, sch] = await Promise.all([d3.csv(`${dir}episodes.csv`), d3.json(`${dir}schedules.json`)]);
+  // PushT only: the check run of Finding 2 (sync without latency skipping the first 4 actions), drawn in B
+  DATA.checks = task === "pusht" ? await d3.json(`${dir}checks.json`).catch(() => null) : null;
   DATA.task = task;
   DATA.schedById = new Map();
   DATA.ep = new Map();

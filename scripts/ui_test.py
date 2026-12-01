@@ -151,6 +151,9 @@ with sync_playwright() as p:
     v_after = pg.evaluate("d3.select([...document.querySelectorAll('#response g.pm')].find(g=>d3.select(g).datum().id==='naive_d4_h8')).datum().v")
     ok("a latency-cost cell sets the lower latency as baseline, and B's values change with it", S("cand") == "naive_d4_h8" and S("ref") == "sync_d0_h8" and v_before != v_after)
     pg.locator("#pairs rect.pc").nth(cell).click(force=True)
+    iv = pg.evaluate("""(()=>{const L=window.LagLens, ids=L.DATA.schedules.filter(s=>!s.replicate).map(s=>s.schedule); let n=0, bad=0;
+      for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){const r=L.adjustedInterval(ids[i],ids[j],null); if(!r) continue; n++; if((r.lo>0||r.hi<0)!==L.flips(ids[i],ids[j],null).sig) bad++;} return [n,bad];})()""")
+    ok(f"the plausible range agrees with the frames for all {iv[0]} compared pairs (it misses 0 exactly when the pair is framed)", iv[0] == NCMP and iv[1] == 0)
     ok("B marks the candidate's distance to the baseline, with its 95 % interval as a band", pg.locator("#response g.rg").count() >= 1
        and pg.evaluate("[...document.querySelectorAll('#response rect.ci')].filter(r=>r.getAttribute('display')!=='none' && +r.getAttribute('height')>1).length") == 1)
     n = {sel: pg.locator(sel).count() for sel in ["#response g.pm", "#seedtable rect.c", "#seedtable g.db, #seedtable text.dconst", "#workspace g.wp", "#pairs rect.pc", "#timeline .bars rect", "#timeline .think rect"]}
@@ -180,7 +183,7 @@ with sync_playwright() as p:
     pg.evaluate("window.LagLens.update({ref:'sync_d4_h8', cand:'naive_d4_h8'})"); pg.wait_for_timeout(200)
 
     # C: the chosen pair only; cell click opens a start state; dumbbells = largest jump; brush -> A, B
-    ok("C shows a cost that varies per start state when the question is success (sync vs. async: outdated plan, not sync's fixed idle share)", "moved while a plan was computed" in pg.inner_text("#seedtable") and "outdated plan" in pg.inner_text("#seedControls"))
+    ok("C shows a cost that varies per start state when the question is success (sync vs. async: outdated plan, not sync's fixed idle share)", "moved while a plan was computed" in pg.inner_text("#seedtable") and "what async pays" in pg.inner_text("#seedtable"))
     v0 = pg.evaluate("d3.select(document.querySelector('#pairs rect.cur')).datum().v")
     pg.click("#metricSeg button:has-text('Jump')"); pg.wait_for_timeout(300)
     ok("the question in the header (Jump) changes A, B and C together", S("metric") == "jump_mean" and "mean per switch" in pg.inner_text("#seedtable")
