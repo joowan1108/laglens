@@ -12,7 +12,7 @@ import { DATA, STRATEGIES, STRAT_LABEL, STRAT_SHORT, LATENCIES, HORIZONS, label,
 import { COLOR, STRAT_COLOR, STRAT_SYMBOL, METRICS, fmtMetric, showTip, hideTip, size, NA_JUMP } from "../util.js";
 import { flips, testLine } from "./pairs.js";
 
-let root, svg, noteSel, hoverStrat = null;
+let root, svg, noteSel;
 // what each strategy does while the policy computes the next chunk (legend hover)
 const STRAT_DEF = {
   sync: "waits (robot idle) until the new chunk is ready",
@@ -25,17 +25,7 @@ const isS = () => state.metric === "success_rate";
 
 export function initResponse() {
   const ctr = d3.select("#responseControls");
-  const lg = ctr.append("span").attr("class", "legend");
-  for (const s of STRATEGIES) {
-    const it = lg.append("span").attr("class", "li").attr("data-strat", s).attr("title", STRAT_DEF[s])
-      .on("mouseenter", () => { hoverStrat = s; render(); }).on("mouseleave", () => { hoverStrat = null; render(); });
-    it.append("svg").attr("width", 12).attr("height", 12).append("path")
-      .attr("transform", "translate(6,6)").attr("d", d3.symbol(STRAT_SYMBOL[s], 52)()).attr("fill", STRAT_COLOR[s]);
-    it.append("span").text(STRAT_SHORT[s]);
-  }
-  lg.append("span").attr("class", "li").attr("title", "execution horizon h: how many actions of each chunk are executed before switching to the next chunk")
-    .html(['', '5 3', '9 2 2 2'].map((da, k) => `<svg width="13" height="8"><line x1="0" x2="13" y1="4" y2="4" stroke="#555" stroke-width="2"${da ? ` stroke-dasharray="${da}"` : ""}/></svg>h${HORIZONS[k]}`).join(" "));
-  lg.append("span").attr("class", "li muted").attr("title", "every schedule was run two more times from the same start states (only the sampling noise of the policy differs): the spread of the three results is what chance alone does").html('<svg width="10" height="16"><line x1="5" x2="5" y1="2" y2="14" stroke="#777" stroke-width="1"/><circle cx="5" cy="3" r="2.2" fill="#fff" stroke="#777"/><circle cx="5" cy="12" r="2.2" fill="#fff" stroke="#777"/></svg>each run');
+  ctr.append("span").attr("class", "legend");
   root = d3.select("#response");
   svg = root.append("svg");
   noteSel = d3.select("#responseNote");
@@ -43,6 +33,23 @@ export function initResponse() {
   bus.on("change.response", (keys) => {
     if (["task", "ref", "cand", "brushed", "dfocus", "metric"].some((k) => keys.has(k))) render();
   });
+}
+
+// the key names only what is drawn: the pair's strategies and horizons (line style = h), and the runs
+function legend() {
+  const lg = d3.select("#responseControls .legend").html("");
+  const qs = [state.ref, state.cand].map((id) => DATA.schedById.get(id)).filter(Boolean);
+  const strats = STRATEGIES.filter((s) => qs.some((q) => q.strategy === s));
+  const hs = HORIZONS.filter((hz) => qs.some((q) => q.horizon === hz));
+  for (const s of strats) {
+    const it = lg.append("span").attr("class", "li").attr("title", STRAT_DEF[s]);
+    it.append("svg").attr("width", 12).attr("height", 12).append("path")
+      .attr("transform", "translate(6,6)").attr("d", d3.symbol(STRAT_SYMBOL[s], 52)()).attr("fill", STRAT_COLOR[s]);
+    it.append("span").text(STRAT_SHORT[s]);
+  }
+  lg.append("span").attr("class", "li").attr("title", "execution horizon h: how many actions of each chunk are executed before switching to the next chunk")
+    .html(hs.map((hz) => `<svg width="13" height="8"><line x1="0" x2="13" y1="4" y2="4" stroke="#555" stroke-width="2"${DASH[hz] ? ` stroke-dasharray="${DASH[hz]}"` : ""}/></svg>h${hz}`).join(" "));
+  lg.append("span").attr("class", "li muted").attr("title", "every schedule was run two more times from the same start states (only the sampling noise of the policy differs): the spread of the three results is what chance alone does").html('<svg width="10" height="16"><line x1="5" x2="5" y1="2" y2="14" stroke="#777" stroke-width="1"/><circle cx="5" cy="3" r="2.2" fill="#fff" stroke="#777"/><circle cx="5" cy="12" r="2.2" fill="#fff" stroke="#777"/></svg>each run');
 }
 
 function points() {
@@ -82,13 +89,15 @@ function render() {
       .text(`${METRICS[state.metric].btn}: n/a for the baseline ${label(state.ref)}`);
     return;
   }
-  const naIds = DATA.schedules.filter((q) => !q.replicate && !defined(q.schedule, state.metric)).map((q) => q.schedule);
+  legend();
+  const pk = new Set([state.ref, state.cand].map((id) => DATA.schedById.get(id)).map((q) => `${q.strategy}${q.horizon}`));
+  const naIds = DATA.schedules.filter((q) => !q.replicate && pk.has(`${q.strategy}${q.horizon}`) && !defined(q.schedule, state.metric)).map((q) => q.schedule);
   const base = aggregateRuns(state.ref, state.metric, state.brushed)?.v ?? 0;
   const Mt = METRICS[state.metric], what = isS() ? "success" : Mt.btn.toLowerCase();
   for (const p of pts) p.re = p.reAbs.map((v) => v - base);
   noteSel.html(state.brushed
     ? `${isS() ? "Success" : Mt.btn} on the <b>${n} start states selected in C</b>, black line = the baseline (Esc clears)${isS() ? " · nothing filled: the selection was made from the outcomes" : ""}`
-    : `Point = that schedule's ${what} (mean of three runs on the same ${n} start states); black line = the baseline · ${isS() ? "filled = unlikely to be chance (FDR 5 %) · dashed outline = not compared with this baseline" : `<b>${Mt.label}</b>: higher = pays more (costs are described, not tested, so nothing is filled)`} · lines = the baseline's and the candidate's series, small hollow = each of their three runs · faint points = the other schedules (hover a strategy in the legend to show its lines) · click = candidate, shift-click = baseline${naIds.length ? ` · <b>n/a</b> (no point) for ${naIds.map(label).join(", ")}: ${NA_JUMP}` : ""}`);
+    : `Lines = the baseline's and the candidate's schedules at every latency · point = ${what}, mean of three runs on ${n} start states; small hollow = each run · ${isS() ? "filled = differs from the baseline (black line) beyond chance (FDR 5 %)" : `black line = the baseline; higher = pays more (not tested)`} · grey point: <i>d</i> = 0, the same for every strategy${naIds.length ? ` · <b>n/a</b> for ${naIds.map(label).join(", ")} (no jump: every chunk runs to its end)` : ""}`);
   const { w, h } = measure();
   const m = { l: 54, r: 30, t: 10, b: 34 };  // room for absolute tick labels ("100 %") next to the axis title
   const x = d3.scaleLinear().domain([-0.45, LATENCIES[LATENCIES.length - 1] + 0.45]).range([m.l, w - m.r]);
@@ -104,11 +113,7 @@ function render() {
 
   svg.selectAll("rect.pbg").data([0]).join("rect").attr("class", "pbg").attr("x", m.l).attr("y", m.t)
     .attr("width", w - m.l - m.r).attr("height", h - m.t - m.b).attr("fill", "#fafafb");
-  // "my latency" chosen in A: its column is shaded
-  svg.selectAll("rect.dband").data(state.dfocus !== null ? [state.dfocus] : []).join("rect").attr("class", "dband")
-    .attr("x", (d) => x(d - 0.42)).attr("width", (d) => x(d + 0.42) - x(d - 0.42)).attr("y", m.t).attr("height", h - m.t - m.b).attr("fill", "#ececf3").lower();
-  svg.select("rect.pbg").lower();
-  svg.selectAll("text.dbt").remove();  // the band is named on its axis tick instead
+  svg.selectAll("rect.dband, text.dbt").remove();  // "my latency" is named on its axis tick
   svg.selectAll("g.grid").data([0]).join("g").attr("class", "grid gridline").attr("transform", `translate(${m.l},0)`)
     .call(d3.axisLeft(y).tickValues(ticks).tickSize(-(w - m.l - m.r)).tickFormat("")).call((q) => q.select(".domain").remove());
   svg.selectAll("g.yax").data([0]).join("g").attr("class", "axis yax").attr("transform", `translate(${m.l},0)`)
@@ -128,28 +133,29 @@ function render() {
     .attr("y1", y(0)).attr("y2", y(0)).attr("stroke", COLOR.ref).attr("stroke-width", 1.4);
   for (const c of ["lines", "marks", "rings"]) svg.selectAll(`g.${c}`).data([0]).join("g").attr("class", c);
 
-  // only the series that hold the baseline or the candidate are drawn as lines with their runs; every
-  // other schedule is a faint point (still clickable). Hovering a strategy (legend or point) shows its lines.
+  // B shows only the two series (strategy × h) that hold the baseline and the candidate: their schedules
+  // at every latency, with their runs. Other schedules are chosen in A. An async series starts from
+  // sync without latency (at d = 0 all strategies are the same schedule): a small grey point, dotted.
   const sched = (id) => DATA.schedById.get(id);
   const pairKeys = new Set([state.ref, state.cand].map((id) => sched(id)).filter((q) => q && !q.replicate).map((q) => `${q.strategy}${q.horizon}`));
-  const shown = (strat, k) => (hoverStrat ? hoverStrat === strat : pairKeys.has(k));
-  const op = (strat, k) => (shown(strat, k) ? 1 : pairKeys.has(k) ? 0.25 : 0);
-  const mop = (strat, k) => (shown(strat, k) ? 1 : pairKeys.has(k) ? 0.25 : 0.22);
+  const op = () => 1;
   const lx = (p) => x(p.d) + DODGE[key(p)];
   const px = lx;
 
-  const main = pts;
   const lines = [];
   for (const s of STRATEGIES) for (const hz of HORIZONS) {
-    const ps = main.filter((p) => p.strat === s && p.h === hz).sort((a, b) => a.d - b.d);
+    if (!pairKeys.has(`${s}${hz}`)) continue;
+    const ps = pts.filter((p) => p.strat === s && p.h === hz).sort((a, b) => a.d - b.d);
     if (!ps.length) continue;
-    const zero = main.find((p) => p.strat === "sync" && p.d === 0 && p.h === hz);
+    const zero = pts.find((p) => p.strat === "sync" && p.d === 0 && p.h === hz);
     lines.push({ k: `${s}${hz}`, s, hz, ps, lead: s !== "sync" && zero ? [zero, ps[0]] : null });
   }
+  const vis = pts.filter((p) => pairKeys.has(key(p)));
+  const starts = lines.filter((l) => l.lead && !pairKeys.has(key(l.lead[0]))).map((l) => l.lead[0]);
   const line = d3.line().x(lx).y((p) => y(p.v));
   svg.select("g.lines").selectAll("g.sl").data(lines, (l) => l.k).join((en) => {
     const q = en.append("g").attr("class", "sl"); q.append("path").attr("class", "lead"); q.append("path").attr("class", "main"); q.append("text").attr("class", "end"); return q;
-  }).attr("opacity", (l) => op(l.s, l.k))
+  }).attr("opacity", 1)
     // async with d = 0 is identical to sync d = 0, so async lines start from that shared point (dotted)
     .call((q) => q.select(".lead").attr("d", (l) => (l.lead ? `M${lx(l.lead[0])},${y(l.lead[0].v)}L${lx(l.lead[1])},${y(l.lead[1].v)}` : null))
       .attr("fill", "none").attr("stroke", (l) => STRAT_COLOR[l.s]).attr("stroke-width", 1.2).attr("stroke-dasharray", "1.5 3"))
@@ -160,12 +166,15 @@ function render() {
       .attr("font-size", 9.5).attr("font-weight", 700).attr("fill", COLOR.ink).attr("stroke", "#fafafb").attr("stroke-width", 3).attr("paint-order", "stroke")
       .text((l) => (pairKeys.has(l.k) ? `h${l.hz}` : "")));
 
-  const mk = svg.select("g.marks").selectAll("g.pm").data(pts, (p) => p.id).join((en) => {
+  svg.select("g.marks").selectAll("circle.start").data([...new Set(starts)], (p) => p.id).join("circle").attr("class", "start")
+    .attr("cx", px).attr("cy", (p) => y(p.v)).attr("r", 3.2).attr("fill", "#fafafb").attr("stroke", "#9a9aa2").attr("stroke-width", 1.3)
+    .on("mousemove", (ev, p) => showTip(ev, `<b>d = 0: no latency</b>, so every strategy is the same schedule (${label(p.id)}): ${fmtMetric(state.metric, p.abs)}<br><span class="k">the async series starts here</span>`))
+    .on("mouseleave", hideTip);
+  const mk = svg.select("g.marks").selectAll("g.pm").data(vis, (p) => p.id).join((en) => {
     const q = en.append("g").attr("class", "pm").style("cursor", "pointer");
     q.append("line").attr("class", "ci"); q.append("g").attr("class", "re"); q.append("path").attr("class", "sym"); q.append("circle").attr("class", "hit");
     return q;
-  }).attr("opacity", (p) => mop(p.strat, key(p))).attr("transform", (p) => `translate(${px(p)},0)`);
-  mk.selectAll(".ci, .re").attr("display", (p) => (shown(p.strat, key(p)) || pairKeys.has(key(p)) ? null : "none"));
+  }).attr("opacity", 1).attr("transform", (p) => `translate(${px(p)},0)`);
   // spread of the three runs of the same schedule (symbol = their mean, small hollow circles = each run)
   mk.select(".ci").attr("y1", (p) => y(Math.min(p.v, ...p.re))).attr("y2", (p) => y(Math.max(p.v, ...p.re))).attr("stroke", (p) => STRAT_COLOR[p.strat])
     .attr("stroke-width", 1).attr("stroke-opacity", 0.6);
@@ -173,16 +182,14 @@ function render() {
     .attr("cy", (q) => y(q.v)).attr("r", 2.3).attr("fill", "#fafafb").attr("stroke", (q) => STRAT_COLOR[q.strat]).attr("stroke-width", 1);
   mk.select(".sym").attr("transform", (p) => `translate(0,${y(p.v)})`)
     .attr("d", (p) => d3.symbol(STRAT_SYMBOL[p.strat], 44)())
-    .attr("fill", (p) => (p.nt ? "#fafafb" : STRAT_COLOR[p.strat]))
-    .attr("fill-opacity", (p) => (p.nt ? 1 : p.sig || p.id === state.ref ? 1 : 0.35))
+    .attr("fill", (p) => STRAT_COLOR[p.strat])
+    .attr("fill-opacity", (p) => (p.sig || p.id === state.ref ? 1 : 0.35))
     .attr("stroke", (p) => (p.sig ? "#fff" : STRAT_COLOR[p.strat]))
-    .attr("stroke-dasharray", (p) => (p.nt ? "2 1.5" : null))
-    .attr("stroke-width", (p) => (p.nt ? 1.3 : 1));
+    .attr("stroke-width", 1);
   mk.select(".hit").attr("cy", (p) => y(p.v)).attr("r", 6).attr("fill", "transparent");
   mk.on("click", (ev, p) => (ev.shiftKey ? update({ ref: p.id }) : update({ cand: p.id })))
-    .on("mouseenter", (ev, p) => { hoverStrat = p.strat; render(); })
     .on("mousemove", (ev, p) => showTip(ev, tipHtml(p)))
-    .on("mouseleave", () => { hideTip(); hoverStrat = null; render(); });
+    .on("mouseleave", hideTip);
 
   // baseline (on the zero line) and candidate: rings with a word, and the candidate's distance
   // to the zero line, which is the value of the current cell in A
@@ -219,12 +226,16 @@ function render() {
   rg.select("text.dv").attr("x", -10).attr("text-anchor", "end").attr("y", (r) => (y(0) - y(r.p.v)) / 2 + 4).attr("font-size", 10.5).attr("font-weight", 800)
     .attr("fill", "#9a6a00").attr("stroke", "#fafafb").attr("stroke-width", 3).attr("paint-order", "stroke")
     .text((r) => (r.k === "cand" && Math.abs(y(0) - y(r.p.v)) > 16 ? pts100(r.p.v) : ""));
-  // the difference label moves to the right of its line when it would cover the baseline's word
-  const whoRef = rg.filter((r) => r.k === "ref").select("text.who").node();
-  rg.filter((r) => r.k === "cand").select("text.dv").each(function () {
-    if (!whoRef || !this.textContent) return;
-    const a = this.getBoundingClientRect(), b = whoRef.getBoundingClientRect();
-    if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) d3.select(this).attr("x", 10).attr("text-anchor", "start");
+  // the difference label sits left of its line, else right of it, else moves along the line, never over
+  // the rings' words or the series' end labels
+  const others = [...svg.selectAll("g.rg text.who, g.sl text.end").nodes()].filter((t) => t.textContent);
+  const hit = (el) => { const a = el.getBoundingClientRect();
+    return others.some((o) => { const b = o.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }); };
+  rg.filter((r) => r.k === "cand").select("text.dv").each(function (r) {
+    if (!this.textContent) return;
+    const el = d3.select(this), mid = (y(0) - y(r.p.v)) / 2 + 4;
+    const tries = [[-10, "end", mid], [10, "start", mid], [-10, "end", mid * 0.5], [10, "start", mid * 0.5], [-10, "end", mid * 1.5], [10, "start", mid * 1.5]];
+    for (const [dx, an, yy] of tries) { el.attr("x", dx).attr("text-anchor", an).attr("y", yy); if (!hit(this)) break; }
   });
 
   // the zero-line label goes to the side away from the baseline's own point
@@ -237,7 +248,7 @@ function render() {
     const x0 = left ? m.l + 4 : w - m.r - 3 - zw;
     // points and the series' end labels ("h4") are what the label must not cover
     const ends = lines.filter((l) => pairKeys.has(l.k)).flatMap((l) => { const q = l.ps[l.ps.length - 1]; return [0, 8, 16].map((dx) => [lx(q) + 9 + dx, y(q.v)]); });
-    const hits = pts.flatMap((p) => [p.v, ...p.re].map((v) => [px(p), y(v)])).concat(ends)
+    const hits = vis.concat(starts).flatMap((p) => [p.v, ...p.re].map((v) => [px(p), y(v)])).concat(ends)
       .filter(([qx, qy]) => qx > x0 - 7 && qx < x0 + zw + 7 && qy > ty - 15 && qy < ty + 6).length;
     spots.push({ left, ty, hits });
   }

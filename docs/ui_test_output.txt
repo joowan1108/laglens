@@ -10,7 +10,7 @@ PASS  clicking a cell sets baseline (row) and candidate (column)
 PASS  the selected pair is marked in the overview
 PASS  A latency filter keeps the d = 4 schedules plus the d0 references (12 × 12)
 PASS  A prints the difference in every compared cell when the cells are large enough, else in none
-PASS  B shades my latency
+PASS  B names my latency on its axis, without a shaded band
 PASS  A back to all latencies
 framed ordered cells: 70
 PASS  A frames are corrected over the 102 comparable pairs (FDR): 70 framed ordered cells in PushT (35 pairs)
@@ -20,17 +20,18 @@ PASS  a candidate that is not comparable with the baseline is refused, nothing i
 PASS  the header has no pair controls: no menus, no name chips, no swap (the pair is chosen in A)
 PASS  the refusal notice is cleared by the next deliberate change (here: another start state)
 PASS  a comparable choice clears the notice
-PASS  B draws the schedules that are not compared with the baseline as dashed outlines, and fills only tested differences
+PASS  B draws only the baseline's and the candidate's series (their strategy and h), no other schedules and no dashed outlines
 PASS  B puts the baseline chosen in A on the zero line
 PASS  a row label in A sets only the baseline, and B's values change with it
 PASS  B marks the candidate's distance to the baseline
-rendered marks: {'#response g.pm': 21, '#seedtable rect.c': 60, '#seedtable g.db, #seedtable text.dconst': 1, '#workspace g.wp': 2, '#pairs rect.pc': 441, '#timeline .bars rect': 87, '#timeline .think rect': 87}
+rendered marks: {'#response g.pm': 3, '#seedtable rect.c': 60, '#seedtable g.db, #seedtable text.dconst': 1, '#workspace g.wp': 2, '#pairs rect.pc': 441, '#timeline .bars rect': 87, '#timeline .think rect': 87}
 PASS  all five views rendered (A matrix, B curves, C cells + dumbbells, D board, E tracks)
 PASS  B click sets candidate
 PASS  B shift-click sets reference
-PASS  B shows each of the three runs of every schedule as a small hollow mark (symbol = their mean)
+PASS  B shows each of the three runs of every drawn schedule as a small hollow mark (symbol = their mean)
 PASS  B tooltip gives the paired difference to the baseline
-PASS  B legend hover highlights one strategy
+PASS  B's legend names only the pair's strategies and horizons
+PASS  without a sync series, B's async series start at d = 0 from one grey point (no latency: every strategy is the same)
 PASS  C shows a cost that varies per start state when the question is success (sync vs. async: outdated plan, not sync's fixed idle share)
 PASS  the question in the header (Jump) changes A, B and C together
 PASS  costs are described, not tested: no frames in A
@@ -40,7 +41,7 @@ PASS  back to success: frames return
 PASS  C re-run cells: two narrow cells per schedule and start state
 PASS  C shows two outcome cells (baseline, candidate) per start state
 PASS  C groups rows by baseline→candidate change
-≈ marks: 24
+≈ marks: 25
 PASS  C marks the start states whose outcome is not the same in all runs (≈) and counts the flips that come back
 PASS  C cell click selects seed
 PASS  D opens the new start state where the two runs first part, not at t = 0
@@ -80,7 +81,7 @@ PASS  task switch loads Catch the ball
 PASS  Catch: D draws the ball and no T
 PASS  Catch: E shows the pusher–ball distance
 PASS  Catch: D cards give the distance to the ball
-PASS  Catch: B shows the three runs of every schedule as small hollow marks
+PASS  Catch: B shows the three runs of every drawn schedule as small hollow marks
 PASS  Catch: C shows two narrow re-run cells per schedule and start state
 PASS  Catch: C marks start states whose outcome is not the same in all runs (≈) and counts the flips that come back
 PASS  task switch back to PushT (T-goal and T-block again, no ball)

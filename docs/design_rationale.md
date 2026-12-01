@@ -53,9 +53,9 @@ Channel rankings follow Munzner [1] (based on Cleveland & McGill [2] and Heer & 
 | Decision | Why | Source |
 |---|---|---|
 | Line + point marks; x = latency *d* on its true scale; y = the metric itself (mean of three runs), the baseline drawn as a black reference line; the difference of the candidate is labelled. An absolute axis keeps a poor default baseline from making every line read as "better"; for the mean of paired runs the difference to the line equals the paired difference | Position on a common scale is the most accurate magnitude channel, and drawing relative to the baseline is Gleicher's explicit-difference strategy. | [1][2][4][5] |
-| Strategy = hue + shape, horizon = dash (solid 4, dashed 8, dash-dot 11); only the series of the baseline and the candidate are drawn as lines (with their runs), the other schedules are faint points; hovering a strategy shows its lines | All schedules stay in one frame (and clickable) so baseline and candidate are always comparable, but 9 overlapping lines hid the two being compared (user feedback); shape is redundant so identity never depends on hue alone. | [1][13][14] |
-| Filled = unlikely chance (same test as A); dashed outline = not compared with this baseline; symbol = mean of the three runs, small hollow marks = each run | Fill encodes only significance, the outline only comparability, so the two never mix. | [5][7] |
-| Band = my latency; click = candidate, shift-click = baseline; legend hover shows one strategy's lines | Direct manipulation instead of pickers. | [15] |
+| Strategy = hue + shape, horizon = dash (solid 4, dashed 8, dash-dot 11); only the two series of the pair are drawn (the baseline's and the candidate's strategy and *h* at every latency, with their runs); an async series starts from a grey point at *d* = 0, where all strategies are the same schedule; the legend names only what is drawn | Nine overlapping series, faint points and a shaded latency band hid the two schedules being compared (user feedback); other schedules are chosen in A. Shape is redundant so identity never depends on hue alone. | [1][13][14] |
+| Filled = differs from the baseline beyond chance (same test as A); symbol = mean of the three runs, small hollow marks = each run | Fill encodes only significance. | [5][7] |
+| My latency named on its axis tick; click = candidate, shift-click = baseline | Direct manipulation instead of pickers, without a shaded band competing with the data. | [15] |
 
 ### C Paired Seed Table (T2 locate flips, T4 discover correlation)
 | Decision | Why | Source |
