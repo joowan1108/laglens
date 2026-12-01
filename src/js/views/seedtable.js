@@ -170,14 +170,14 @@ function render() {
 
   // row labels
   svg.selectAll("text.rl").data(order, (d) => d.seed).join("text").attr("class", "rl axis-title")
-    .attr("font-size", Math.min(9.5, rh)).attr("x", left - 4).attr("text-anchor", "end").attr("dy", "0.8em")
+    .style("font-size", `${Math.min(9.5, rh - 0.5)}px`).attr("x", left - 4).attr("text-anchor", "end").attr("dy", "0.8em")
     .attr("font-weight", (d) => (d.seed === state.seed ? 800 : 400)).attr("fill", (d) => (d.seed === state.seed ? COLOR.sel : null))
     .text((d) => (rh >= 9.5 || d.seed === state.seed ? d.seed : "")).style("cursor", "pointer")
     .on("click", (ev, d) => update({ seed: d.seed, win: null }))
     .transition().duration(300).attr("y", (d) => d.y);
   const matW = matR - left;
   svg.selectAll("text.nz").data(order.filter((r) => noisy.has(r.seed)), (d) => d.seed).join("text").attr("class", "nz")
-    .attr("x", matR + 3).attr("dy", "0.8em").attr("font-size", Math.min(11, rh + 2)).attr("font-weight", 700).attr("fill", COLOR.muted)
+    .attr("x", matR + 3).attr("dy", "0.8em").attr("font-size", Math.min(11, rh * 0.8)).attr("font-weight", 700).attr("fill", COLOR.muted)
     .attr("pointer-events", "none").text("≈").transition().duration(300).attr("y", (d) => d.y - 1);
 
   // ---- paired shift (dumbbells) ---------------------------------------------------------------

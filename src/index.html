@@ -15,6 +15,7 @@
   </div>
   <div class="tasksw"><span class="lead">task</span><span class="seg" id="taskSeg"></span></div>
   <div class="tasksw" title="What A, B and C show: the outcome, or one of the three costs a schedule can pay for latency"><span class="lead">show</span><span class="seg" id="metricSeg"></span></div>
+  <div class="pairchip" id="pairChip" title="The compared pair, used by every view: A–B colour schedules by strategy (●■◆), C–E by role (baseline black, candidate orange)"></div>
   <div class="actions">
     <button id="helpBtn">? Guide</button>
     <button id="resetBtn">↺ Reset</button>
@@ -72,19 +73,16 @@
 <div id="tooltip" class="tooltip" hidden></div>
 
 <div id="guide" class="guide" hidden>
-  <div class="guide-card">
-    <h2>How to read LagLens</h2>
-    <p>A robot policy plans 16 moves at a time (a <b>chunk</b>) and has each plan ready only <i>d</i> steps of 100 ms after the camera picture it was made from (<b>latency</b>: computing time and, with a remote server, transfer; constant within a run); the robot executes the first <i>h</i> moves (<b>horizon</b> 4, 8 or 11; 11 is the longest that fits a 16-move plan at every latency) and then switches to the next plan. <span class="tS">Sync</span> waits while it thinks; <span class="tN">naive async</span> keeps moving and switches plans abruptly; <span class="tI">inpaint async</span> keeps moving and makes the new plan continue the old one (the start of the new plan is filled in from the old one).
-      Every <b>schedule</b> (strategy × latency <i>d</i> × horizon <i>h</i>) was run <b>three times</b> (other sampling noise) from the <b>same 30 start states</b>, on two tasks: <b>PushT</b> (push a T-block onto a goal) and <b>Catch the ball</b> (touch a rolling ball within 8 s).</p>
-    <ol>
-      <li><b>A Pair Overview</b>, start here: each cell compares two schedules (row = baseline, column = candidate). <span style="color:#5e3c99;font-weight:700">Purple</span> = the candidate succeeds more often on the same start states (all three runs of each), grey = less. Compared are schedules at the same latency (a choice you can make), the same strategy and <i>h</i> at two latencies (what more latency costs), and any schedule against <i>d</i> = 0 at the same <i>h</i> (at <i>d</i> = 0 all strategies are the same). The rest is hatched: it mixes two causes. On PushT, <i>h</i> alone matters a lot (sync at <i>d</i> = 0: 22 % at <i>h</i> = 4, 69 % at <i>h</i> = 8, 68 % at <i>h</i> = 11), which is why <i>h</i> is only compared with the same <i>h</i> across latencies. Framed = unlikely to be chance: per start state, the candidate's successes in its three runs minus the baseline's are tested together (sign-flip test), corrected for all compared pairs (102 per task; false discovery rate 5 %). <b>Click a cell</b> to compare that pair. Right of the matrix, the <b>ranking</b> lists the schedules at one latency (the pair's, or the one chosen in <i>d</i> = 2 / 4) by their absolute value in all three runs; a purple bar ▌ marks the ones not distinguishable from the best. Click a row to make it the candidate.</li>
-      <li><b>B</b>: every schedule by latency <i>d</i> and horizon <i>h</i>, on its absolute value (mean of three runs); the black line is the chosen baseline. Symbol = mean, small hollow marks = each run: the spread that chance alone produces.</li>
-      <li><b>C</b>: the 30 start states of that pair, the ones that flip in run 0 first. Narrow cells = the same schedule run again; <b>≈</b> = the outcome is not the same in every run. Right: what each schedule paid there (idle time, outdated plan, or jumps). Click a cell to replay that run in D and E (or switch runs in D's header).</li>
-      <li><b>D</b>: the replay, baseline and candidate on one board, opened at the moment that most likely explains the pair: the plan being executed, where things were when it was planned, and jumps when the plan switches.</li>
-      <li><b>E</b>: when the policy was thinking, when the robot acted or stood idle, how big each jump was next to an ordinary step (grey), and how each run ended.</li>
-    </ol>
-    <p class="muted">Keyboard: ←/→ step, space play/pause, Esc clears the time window and the seed selection.</p>
-    <button id="guideClose">Start exploring</button>
+  <div class="guide-card" role="dialog" aria-labelledby="guideTitle">
+    <div class="gstep" id="guideStep"></div>
+    <h2 id="guideTitle"></h2>
+    <div id="guideBody"></div>
+    <div class="gbtns">
+      <button id="guideClose" class="ghost">Skip</button>
+      <span class="gsp"></span>
+      <button id="guideBack" class="ghost">◀ Back</button>
+      <button id="guideNext">Next ▶</button>
+    </div>
   </div>
 </div>
 

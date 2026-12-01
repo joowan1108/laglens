@@ -1,6 +1,6 @@
 import { state, update, bus, DEFAULTS, guards } from "./state.js";
 import { DATA, TASKS, loadBase, loadRun, comparable, atLatency, whyNot, STRAT_SHORT } from "./data.js";
-import { METRICS } from "./util.js";
+import { METRICS, STRAT_COLOR, STRAT_GLYPH, COLOR } from "./util.js";
 import { initResponse, resizeResponse } from "./views/response.js";
 import { initPairs, resizePairs } from "./views/pairs.js";
 import { initSeedTable, resizeSeedTable, rebuildColumns } from "./views/seedtable.js";
@@ -79,16 +79,69 @@ function initPickers() {
   });
 }
 
+// The pair in the header ties the two colourings together: each role (C–E) next to its strategy glyph (A–B).
+function initPairChip() {
+  const draw = () => {
+    const one = (id, role, col, txt) => {
+      const q = DATA.schedById.get(id);
+      return `<span class="role" style="color:${txt}"><i style="background:${col}"></i>${role}</span> <span style="color:${STRAT_COLOR[q.strategy]}">${STRAT_GLYPH[q.strategy]}</span> ${STRAT_SHORT[q.strategy]} d${q.latency} h${q.horizon}`;
+    };
+    d3.select("#pairChip").html(`${one(state.ref, "baseline", COLOR.ref, COLOR.ref)} <span class="arr">→</span> ${one(state.cand, "candidate", COLOR.cand, "#9a6a00")}`);
+  };
+  draw();
+  bus.on("change.pairchip", (keys) => { if (["ref", "cand", "task"].some((k) => keys.has(k))) draw(); });
+}
+
+// First-visit guide as a short tour: one step per part of the interface, the part it explains is
+// highlighted and the card sits next to it. "? Guide" reopens it; Esc or Skip closes it.
+const TOUR = [
+  { t: "What LagLens compares", body: `A robot policy plans 16 moves at a time (a <b>chunk</b>) from one camera picture. The plan is ready only <i>d</i> × 100 ms later (<b>latency</b>); the robot executes its first <i>h</i> moves (<b>horizon</b>), then switches to the next plan.
+      <ul><li><span class="tS">Sync</span> waits while the policy thinks.</li><li><span class="tN">Naive async</span> keeps moving on the old plan and switches abruptly.</li><li><span class="tI">Inpaint async</span> keeps moving and makes the new plan continue the old one.</li></ul>
+      Every schedule (strategy × <i>d</i> × <i>h</i>) ran <b>three times</b> from the <b>same 30 start states</b>, on PushT and Catch the ball.` },
+  { sel: "#topbar", t: "One pair, one question", body: `Every view shows the same two schedules: the <b>baseline</b> (black) and the <b>candidate</b> (orange), named at the top with their strategy symbol (● sync, ■ naive, ◆ inpaint). <b>show</b> picks what A–C display: success, or one of the costs (idle, outdated plan, jump).` },
+  { sel: "#pA", t: "A · which two schedules differ?", body: `Each cell compares a baseline (row) with a candidate (column) on the same start states. <span style="color:#5e3c99;font-weight:700">Purple</span> = the candidate succeeds more often; a dark <b>frame</b> = unlikely to be chance (three runs, corrected for all pairs). Hatched pairs mix two causes and are not compared. <b>Click a cell</b> to compare that pair. The <b>ranking</b> on the right lists the schedules at one latency; ▌ = not distinguishable from the best.` },
+  { sel: "#pB", t: "B · how does it change with latency?", body: `Success (or cost) against latency <i>d</i>. Lines = the baseline's and the candidate's series; small hollow marks = each of the three runs, the spread chance alone produces. Faint points are the other schedules: hover a strategy in the legend to see its lines, click a point to make it the candidate.` },
+  { sel: "#pC", t: "C · which start states flip?", body: `One row per start state, the ones whose outcome flips first. Wide cell = run 0, narrow cells = the two re-runs; <b>≈</b> = not the same outcome in every run, so that flip may be chance. Right: what each schedule paid there. <b>Click a cell</b> to replay that run; drag on the right to select start states (A and B recompute).` },
+  { sel: "#pD", t: "D · where does it go wrong?", body: `Both robots from the chosen start state on one board, opened at the moment that most likely explains the pair: the plan being executed (solid), the planned rest (dashed), where things were when the plan was made (dotted), and <span style="color:#c2185b;font-weight:700">jumps</span> when a plan switches. Switch the replayed run at the top.` },
+  { sel: "#pE", t: "E · when does it wait or jump?", body: `A shared time axis: when the policy thinks, when the robot acts or waits (hatched), each jump next to an ordinary step (grey), and how each run ends. Drag to select a time window for D.<p class="muted">Keys: ←/→ step, space play/pause, Esc clears the time window and the selection.</p>` },
+];
 function initGuide() {
-  const g = document.getElementById("guide");
-  const close = () => { g.hidden = true; try { localStorage.setItem("laglens-guide", "1"); } catch (e) { /* storage unavailable */ } };
+  const g = document.getElementById("guide"), card = g.querySelector(".guide-card");
+  let k = 0, lit = null;
+  const place = () => {
+    const s = TOUR[k];
+    if (lit) lit.classList.remove("tour-focus");
+    lit = s.sel ? document.querySelector(s.sel) : null;
+    if (lit) lit.classList.add("tour-focus");
+    g.classList.toggle("centered", !lit);
+    document.getElementById("guideStep").textContent = `${k + 1} / ${TOUR.length}`;
+    document.getElementById("guideTitle").textContent = s.t;
+    document.getElementById("guideBody").innerHTML = s.body;
+    document.getElementById("guideBack").disabled = k === 0;
+    document.getElementById("guideNext").textContent = k === TOUR.length - 1 ? "Start exploring" : "Next ▶";
+    card.style.left = card.style.top = "";
+    if (!lit) return;
+    // beside the highlighted part where there is room, else below it; always inside the window
+    const r = lit.getBoundingClientRect(), c = card.getBoundingClientRect(), W = innerWidth, H = innerHeight, gap = 14;
+    let x = r.right + gap <= W - c.width - 8 ? r.right + gap : r.left - gap - c.width >= 8 ? r.left - gap - c.width : (W - c.width) / 2;
+    let y = x === (W - c.width) / 2 ? Math.min(r.bottom + gap, H - c.height - 8) : r.top;
+    card.style.left = `${Math.max(8, Math.min(W - c.width - 8, x))}px`;
+    card.style.top = `${Math.max(8, Math.min(H - c.height - 8, y))}px`;
+  };
+  const open = () => { k = 0; g.hidden = false; place(); };
+  const close = () => {
+    g.hidden = true; if (lit) lit.classList.remove("tour-focus"); lit = null;
+    try { localStorage.setItem("laglens-guide", "1"); } catch (e) { /* storage unavailable */ }
+  };
   document.getElementById("guideClose").onclick = close;
-  g.onclick = (ev) => { if (ev.target === g) close(); };
-  document.getElementById("helpBtn").onclick = () => { g.hidden = false; };
+  document.getElementById("guideNext").onclick = () => { if (k === TOUR.length - 1) close(); else { k++; place(); } };
+  document.getElementById("guideBack").onclick = () => { if (k > 0) { k--; place(); } };
+  document.getElementById("helpBtn").onclick = open;
+  window.addEventListener("resize", () => { if (!g.hidden) place(); });
   let seen = false;
   try { seen = localStorage.getItem("laglens-guide") === "1"; } catch (e) { /* storage unavailable */ }
   const params = new URLSearchParams(location.search);
-  if (!seen && !params.has("noguide")) g.hidden = false;
+  if (!seen && !params.has("noguide")) open();
 }
 
 function initKeys() {
@@ -97,7 +150,7 @@ function initKeys() {
     if (ev.key === "ArrowRight") step(ev.shiftKey ? 10 : 1);
     else if (ev.key === "ArrowLeft") step(ev.shiftKey ? -10 : -1);
     else if (ev.key === " ") { ev.preventDefault(); togglePlay(); }
-    else if (ev.key === "Escape") { update({ win: null, brushed: null }); document.getElementById("guide").hidden = true; }
+    else if (ev.key === "Escape") { update({ win: null, brushed: null }); if (!document.getElementById("guide").hidden) document.getElementById("guideClose").click(); }
   });
 }
 
@@ -133,6 +186,7 @@ async function main() {
   if (!DATA.schedById.has(state.cand)) state.cand = DATA.schedules[DATA.schedules.length - 1].schedule;
   if (state.seed === null) state.seed = firstFlip(state.ref, state.cand);
   initTaskSwitch();
+  initPairChip();
   initPickers();
   initMetric();
   initPairs();

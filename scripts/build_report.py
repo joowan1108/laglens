@@ -211,12 +211,56 @@ def three_run_tokens(eps):
     assert m("sync_d0_h4") < min(m(f"{c}_d2_h4") for c in ("naive", "inpaint"))
     assert all(m(f"{c}_d2_h4") < m(f"{c}_d4_h4") for c in ("naive", "inpaint")), "h4: success rises with skipped actions"
     assert max(m(f"{c}_d4_h8") for c in ("naive", "inpaint")) < m("sync_d0_h8"), "h8: no such rise"
-    # Finding 4's counter-case: jump size vs. success of naive at d2 h4 and d4 h4 (all three runs)
+    # Finding 3's counter-case: jump size vs. success of naive at d2 h4 and d4 h4 (all three runs)
     ep = eps["pusht"]
     jm = lambda sid: st.median(float(r["jump_mean"]) for x in ("", "_r1", "_r2") for r in ep[sid + x].values() if r["jump_mean"] != "")
     t["J_N24"], t["J_N44"] = f"{jm('naive_d2_h4'):.0f}", f"{jm('naive_d4_h4'):.0f}"
     t["P_M_NAIVE_D2_4"] = f"{100 * mean3(ep, 'naive_d2_h4'):.0f}"
-    assert jm("naive_d2_h4") < jm("naive_d4_h4") / 2 and mean3(ep, "naive_d2_h4") <= mean3(ep, "naive_d4_h4"), "Finding 4 counter-case"
+    assert jm("naive_d2_h4") < jm("naive_d4_h4") / 2 and mean3(ep, "naive_d2_h4") <= mean3(ep, "naive_d4_h4"), "Finding 3 counter-case"
+    # Finding 1: sync gets no new action while it waits, but the robot settles onto its last target, so
+    # its plans are a little outdated too (motion per plan between picture and plan, median of all runs)
+    tm = lambda sid: st.median(float(r["think_motion_mean"]) for x in ("", "_r1", "_r2") for r in ep[sid + x].values())
+    for c in STRATS:
+        t[f"P_TM_{c.upper()}"] = f"{tm(f'{c}_d4_h4'):.0f}"
+    assert tm("sync_d0_h4") == 0 and 0 < tm("sync_d4_h4") < min(tm("naive_d4_h4"), tm("inpaint_d4_h4")), "sync settles, async moves more"
+    # Finding 1, PushT: the block waits, but the episode has 300 steps; waiting leaves fewer steps to act,
+    # and many of sync's successes without latency took longer than that
+    for h in (8, 11):
+        idle = mean3(ep, f"sync_d4_h{h}", "idle_frac")
+        left = 300 * (1 - idle)
+        succ = [float(r["steps_to_success"]) for x in ("", "_r1", "_r2") for r in ep[f"sync_d0_h{h}" + x].values() if r["success"] == "1"]
+        t[f"P_IDLE_{h}"], t[f"P_LEFT_{h}"] = f"{100 * idle:.0f}", f"{left:.0f}"
+        t[f"P_LONG_{h}"] = f"{100 * sum(v > left for v in succ) / len(succ):.0f}"
+        assert sum(v > left for v in succ) / len(succ) > 0.25, f"h{h}: time limit"
+    # Finding 1, Catch: inpaint's losses against sync without latency, by ball speed (thirds of the start states)
+    cp = eps["catch"]
+    spd = sorted(cp["sync_d0_h4"], key=lambda s: float(cp["sync_d0_h4"][s]["ball_speed"]))
+    thirds = [spd[:10], spd[10:20], spd[20:]]
+    rate = lambda sid, S: sum(int(cp[sid + x][s]["success"]) for x in ("", "_r1", "_r2") for s in S) / (3 * len(S))
+    gaps = {}
+    for x in t["C_BELOW"]:
+        _, d, h = parse(x)
+        gaps[x] = [round(100 * (rate(x, S) - rate(f"sync_d0_h{h}", S))) for S in thirds]
+        assert gaps[x][2] < gaps[x][0] and gaps[x][2] <= gaps[x][1], ("losses grow with ball speed", x, gaps[x])
+    rng = lambda v: "–".join(dict.fromkeys((f"{min(v)}", f"{max(v)}")))
+    t["C_SPD_SLOW"] = rng([-g[0] for g in gaps.values()])
+    t["C_SPD_FAST"] = rng([-g[2] for g in gaps.values()])
+    t["C_SPD_RANGE"] = f"{float(cp['sync_d0_h4'][spd[0]]['ball_speed']):.0f}–{float(cp['sync_d0_h4'][spd[-1]]['ball_speed']):.0f}"
+    # Outcome: naive h8 against the best schedule at d = 2 and 4 in both tasks, as the ranking strip shows it
+    # (mean of three runs per start state, paired difference, 95 % interval over start states)
+    gap = []
+    for task, P in (("pusht", "P"), ("catch", "C")):
+        e = eps[task]
+        for d in (2, 4):
+            best = sorted((f"{c}_d{d}_h{h}" for c in STRATS for h in HS), key=lambda x: -mean3(e, x))[0]
+            nv = f"naive_d{d}_h8"
+            if best == nv:
+                gap.append((0, 0, 0)); continue
+            dd = [100 * (k3(e, nv, s) - k3(e, best, s)) / 3 for s in e[nv]]
+            mu, hw = st.mean(dd), 1.96 * st.stdev(dd) / len(dd) ** 0.5
+            gap.append((mu, mu - hw, mu + hw))
+    t["N8_GAP_MIN"], t["N8_GAP_MAX"] = f"{-max(g[0] for g in gap):.0f}", f"{-min(g[0] for g in gap):.0f}"
+    t["N8_LO"] = f"{-min(g[1] for g in gap):.0f}"
     f2 = lambda v: f"{v:.3f}" if v >= 0.001 else "< 0.001"
     # --- the patterns the text states ---
     P_, C_ = (lambda k: t["P_" + k]), (lambda k: t["C_" + k])

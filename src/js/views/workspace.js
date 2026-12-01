@@ -5,7 +5,7 @@
 import { state, update, bus } from "../state.js";
 import { DATA, loadRun, activeChunk, STRAT_LABEL, runId, reruns } from "../data.js";
 const BALL_R = 25; // Catch the ball: ball radius (scripts/catch_task.py)
-import { COLOR, showTip, hideTip, size, teePaths, GOAL, AGENT_R } from "../util.js";
+import { COLOR, showTip, hideTip, size, teePaths, GOAL, AGENT_R, STRAT_COLOR, STRAT_GLYPH } from "../util.js";
 
 const shortLab = (id) => { const s = DATA.schedById.get(id); return `${STRAT_LABEL[s.strategy]} d${s.latency} h${s.horizon}${s.replicate ? " re-run" : ""}`; };
 const SEAM_SHOW = 10; // steps a seam stays visible after it happened
@@ -76,9 +76,9 @@ function keyMoment(r, c) {
   const tr = (e) => (ball ? e.dist : e.cov), lim = ball ? 60 : 0.2;
   for (let t = 1; t < n; t++) {
     const a = tr(r)[t], b = tr(c)[t];
-    if (a !== null && b !== null && Math.abs(a - b) > lim) return { t, why: "the outcomes part here" };
+    if (a !== null && b !== null && Math.abs(a - b) > lim) return { t, why: "the outcome curves start to differ here" };
   }
-  for (let t = 0; t < n; t++) if (Math.hypot(r.ax[t] - c.ax[t], r.ay[t] - c.ay[t]) > SPLIT) return { t, why: "the two runs part here" };
+  for (let t = 0; t < n; t++) if (Math.hypot(r.ax[t] - c.ax[t], r.ay[t] - c.ay[t]) > SPLIT) return { t, why: "the two robots' paths split here" };
   return null;
 }
 
@@ -101,16 +101,20 @@ async function load() {
 }
 
 // What the robot is doing at t, in the vocabulary of the strategies (one short phrase per line).
-function status(e, t) {
+function status(e, t, strat) {
   // a failed run ends at the deadline: say so on its last step too, with the rule it missed
   const end = e.success ? t >= e.n : t >= e.n - 1;
   if (end) return { k: "done", lines: [e.success ? (DATA.task === "catch" ? "finished: ball touched" : "finished: block in goal")
     : (DATA.task === "catch" ? "8 s deadline passed" : "time out (300 steps)")] };
-  if (e.chunk[t] < 0) return { k: "wait", lines: ["idle: waiting for the plan"] };
+  if (e.chunk[t] < 0) return { k: "wait", lines: ["idle: waiting for the plan", "(no new action; the robot settles)"] };
   // how outdated the plan is: the robot's motion since the picture the current plan was made from
-  const c = activeChunk(e, t), to = Math.min(c.t_obs, e.n - 1);
-  const moved = Math.hypot(e.ax[t] - e.ax[to], e.ay[t] - e.ay[to]);
-  return { k: "act", lines: [`plan from a picture ${e.age[t]} steps old`, `robot moved ${moved.toFixed(0)} px since then`] };
+  // how outdated the plan was when it arrived: the robot's motion while it was computed (C's "Outdated
+  // plan" cost). Sync gets no new action while it waits, but the robot still settles onto its last target.
+  const c = activeChunk(e, t), to = Math.min(c.t_obs, e.n - 1), ta = Math.min(c.t_avail, e.n - 1);
+  const moved = Math.hypot(e.ax[ta] - e.ax[to], e.ay[ta] - e.ay[to]);
+  const verb = strat === "sync" ? (c.t_avail > c.t_obs ? "settled" : "moved") : "moved";
+  return { k: "act", lines: [`plan from a picture ${e.age[t]} steps old`, c.t_avail > c.t_obs
+    ? `robot ${verb} ${moved.toFixed(0)} px while it was computed` : "computed without delay (d = 0)"] };
 }
 
 let focus = null;  // run hovered in the side cards: the other run is dimmed
@@ -163,7 +167,7 @@ function render() {
   layers.each(function (p) {
     const g = d3.select(this), e = p.e;
     const t = Math.min(state.t, e.n - 1);
-    const st = status(e, state.t);
+    const st = status(e, state.t, DATA.schedById.get(p.id).strategy);
     p.st = st;
     const bt = Math.min(state.t, e.n);
     // PushT: this run's T-block, outlined in the run's colour; Catch: the ball and the path it rolled
@@ -225,7 +229,8 @@ function render() {
   cards.select(".sw").attr("cx", 6).attr("cy", 9).attr("r", 6).attr("fill", (d) => d.col).attr("fill-opacity", 0.3).attr("stroke", (d) => d.col).attr("stroke-width", 2);
   cards.select(".c1").attr("x", 18).attr("y", 13).attr("font-weight", 800).attr("font-size", 12).attr("fill", (d) => d.txt)
     .text((d) => `${d.role} ${d.e.success ? "✓" : "✗"}`);
-  cards.select(".c2").attr("x", 0).attr("y", 30).attr("font-size", 11).attr("font-weight", 600).attr("fill", COLOR.ink).text((d) => shortLab(d.id));
+  cards.select(".c2").attr("x", 0).attr("y", 30).attr("font-size", 11).attr("font-weight", 600).attr("fill", COLOR.ink)
+    .html((d) => { const q = DATA.schedById.get(d.id); return `<tspan fill="${STRAT_COLOR[q.strategy]}">${STRAT_GLYPH[q.strategy]}</tspan> ${shortLab(d.id)}`; });
   cards.select(".c3").attr("x", 0).attr("y", 46).attr("font-size", 11).attr("fill", COLOR.muted).text((d) => {
     const k = Math.min(state.t, d.e.n);
     return ball ? `distance to ball ${Math.round(d.e.dist[k])} px` : `coverage ${Math.round(d.e.cov[k] * 100)} % (need > 95 %)`;

@@ -197,19 +197,22 @@ function ranking(x0, x1, top, bottom, on) {
   const R = DATA.schedById.get(state.ref), Cn = DATA.schedById.get(state.cand);
   const d = state.dfocus ?? (R.latency || Cn.latency || LATENCIES[LATENCIES.length - 1]);
   const Mt = METRICS[state.metric], up = isSuccess();
+  // a selection made in C ranks on those start states only (as A's cells do), without the tie test:
+  // the selection was made from the outcomes, so testing it again would be circular
+  const sel = state.brushed;
   const rows = DATA.schedules.filter((q) => !q.replicate && q.latency === d).map((q) => {
-    const runs = [q.schedule, ...reruns(q.schedule)].map((id) => aggregate(id, state.metric, null)?.v).filter((v) => v !== null && v !== undefined);
+    const runs = [q.schedule, ...reruns(q.schedule)].map((id) => aggregate(id, state.metric, sel)?.v).filter((v) => v !== null && v !== undefined);
     return { id: q.schedule, s: q.strategy, h: q.horizon, runs, mean: d3.mean(runs) };
   }).sort((a, b) => (a.mean === undefined) - (b.mean === undefined) || (up ? b.mean - a.mean : a.mean - b.mean));
   const has = (r) => r.runs.length > 0;
   // T1 asks for a ranking separated from chance: rows not distinguishable from the best one (same
   // three-run test as the frames in A) are marked with a bar at the left edge
   const best = up && rows.length ? rows[0].id : null;
-  const tie = (r) => !!best && (r.id === best || !flips(best, r.id, null).sig);
+  const tie = (r) => !sel && !!best && (r.id === best || !flips(best, r.id, null).sig);
   // right column: difference to the best in points (mean of three runs), so a tie still shows its size
   const dw = up ? 30 : 0;
   const lw = 62, ax0 = x0 + lw, ax1 = x1 - 12 - dw;
-  const dBest = (r) => (best && r.id !== best ? aggregateRuns(r.id, state.metric, null, best) : null);
+  const dBest = (r) => (best && r.id !== best ? aggregateRuns(r.id, state.metric, sel, best) : null);
   const hi = up ? 1 : (d3.max(rows.flatMap((r) => r.runs)) || 1) * 1.05;
   const x = d3.scaleLinear().domain([0, hi]).range([ax0, ax1]);
   const rh = Math.max(9, Math.min(22, (bottom - top - 18 - 34) / Math.max(1, rows.length)));
@@ -217,7 +220,7 @@ function ranking(x0, x1, top, bottom, on) {
   g.selectAll("text.rt").data([0]).join("text").attr("class", "rt").attr("x", x0).attr("y", top + 2).attr("font-size", 10).attr("font-weight", 700)
     .text(`Ranking at d = ${d}${state.dfocus !== null ? " (my latency)" : ""}`);
   g.selectAll("text.rs").data([0]).join("text").attr("class", "rs axis-title").attr("x", x0).attr("y", top + 13).attr("font-size", 9)
-    .text(`${up ? "success" : Mt.btn.toLowerCase()} · ${up ? "best" : "least"} first`);
+    .text(sel ? `${sel.size} selected · untested` : `${up ? "success" : Mt.btn.toLowerCase()} · ${up ? "best" : "least"} first`);
   const row = g.selectAll("g.rr").data(rows, (r) => r.id).join((en) => {
     const q = en.append("g").attr("class", "rr").style("cursor", "pointer");
     q.append("rect").attr("class", "hit"); q.append("path").attr("class", "sym"); q.append("text").attr("class", "lb");
@@ -242,7 +245,7 @@ function ranking(x0, x1, top, bottom, on) {
   row.select(".mn").attr("display", (r) => (has(r) ? null : "none")).attr("x1", (r) => x(r.mean ?? 0)).attr("x2", (r) => x(r.mean)).attr("y1", -5).attr("y2", 5).attr("stroke", COLOR.ink).attr("stroke-width", 1.4);
   row.select(".r0").attr("display", (r) => (has(r) ? null : "none")).attr("transform", (r) => `translate(${x(r.runs[0] ?? 0)},0)`).attr("d", (r) => d3.symbol(STRAT_SYMBOL[r.s], 30)()).attr("fill", (r) => STRAT_COLOR[r.s]).attr("stroke", "#fff").attr("stroke-width", 0.8);
   row.on("click", (ev, r) => { hideTip(); update({ cand: r.id }); })
-    .on("mousemove", (ev, r) => showTip(ev, !has(r) ? `<b>${label(r.id)}</b><br><b>n/a</b>: ${NA_JUMP}` : `<b>${label(r.id)}</b><br><span class="k">${Mt.label}, all ${DATA.seeds.length} start states:</span><br>run 0 ${fmtMetric(state.metric, r.runs[0])}${r.runs.length > 1 ? ` · re-runs ${r.runs.slice(1).map((v) => fmtMetric(state.metric, v)).join(", ")} · mean ${fmtMetric(state.metric, r.mean)}` : ""}<br>${up && best && r.id !== best ? `<br>${(() => { const q = dBest(r); return `${Math.round(q.v * 100)} points vs. the best (95 % interval ${Math.round(q.lo * 100)} … ${Math.round(q.hi * 100)})`; })()}<br>${tie(r) ? "not distinguishable from the best" : "<b>worse than the best</b>"} (${label(best)}; q ${(() => { const qq = flips(best, r.id, null).q; return qq < 0.001 ? "< 0.001" : `= ${qq.toFixed(3)}`; })()})` : up && r.id === best ? "<br>best at this latency" : ""}<br><span class="k">${comparable(state.ref, r.id) ? "click = use as candidate" : "not compared with the current baseline: click a cell in A to change both"}</span>`))
+    .on("mousemove", (ev, r) => showTip(ev, !has(r) ? `<b>${label(r.id)}</b><br><b>n/a</b>: ${NA_JUMP}` : `<b>${label(r.id)}</b><br><span class="k">${Mt.label}, ${sel ? `the ${sel.size} start states selected in C` : `all ${DATA.seeds.length} start states`}:</span><br>run 0 ${fmtMetric(state.metric, r.runs[0])}${r.runs.length > 1 ? ` · re-runs ${r.runs.slice(1).map((v) => fmtMetric(state.metric, v)).join(", ")} · mean ${fmtMetric(state.metric, r.mean)}` : ""}<br>${up && best && r.id !== best ? `<br>${(() => { const q = dBest(r); return `${Math.round(q.v * 100)} points vs. the best (95 % interval ${Math.round(q.lo * 100)} … ${Math.round(q.hi * 100)})`; })()}<br>${sel ? `not tested on a selection made from the outcomes (best here: ${label(best)})` : `${tie(r) ? "not distinguishable from the best" : "<b>worse than the best</b>"} (${label(best)}; q ${(() => { const qq = flips(best, r.id, null).q; return qq < 0.001 ? "< 0.001" : `= ${qq.toFixed(3)}`; })()})`}` : up && r.id === best ? "<br>best at this latency" : ""}<br><span class="k">${comparable(state.ref, r.id) ? "click = use as candidate" : "not compared with the current baseline: click a cell in A to change both"}</span>`))
     .on("mouseleave", hideTip);
   const yb = y0 + rows.length * rh + 2;
   g.selectAll("g.rax").data([0]).join("g").attr("class", "axis rax").attr("transform", `translate(0,${yb})`)

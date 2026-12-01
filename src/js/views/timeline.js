@@ -7,7 +7,7 @@
 // Below: block–goal coverage of both runs.
 import { state, update, bus } from "../state.js";
 import { DATA, loadRun, runId } from "../data.js";
-import { COLOR, showTip, hideTip, size } from "../util.js";
+import { COLOR, showTip, hideTip, size, STRAT_COLOR, STRAT_GLYPH } from "../util.js";
 
 let root, svg, brush, brushKey = null, eps = null, x, curBot = 0, geom = null;
 
@@ -94,7 +94,8 @@ function render() {
     const g = d3.select(this), e = L.e;
     const thinkY = motH + 4, actY = motH + 4 + thinkH + 4;
     g.select(".ln").attr("x", 4).attr("y", 10).attr("font-weight", 800).attr("font-size", 11.5).attr("fill", L.txt)
-      .text(`${L.which === "ref" ? "baseline" : "candidate"} ${e.success ? "✓" : "✗"}`);
+      .html(() => { const q = DATA.schedById.get(L.which === "ref" ? state.ref : state.cand);
+        return `${L.which === "ref" ? "baseline" : "candidate"} ${e.success ? "✓" : "✗"} <tspan fill="${STRAT_COLOR[q.strategy]}">${STRAT_GLYPH[q.strategy]}</tspan>`; });
     g.select(".tk0").attr("x", m.l - 5).attr("y", Math.max(motH - 2, 32)).attr("text-anchor", "end").attr("font-size", 9).text("jumps");
     // scale of the jump track, written at its top left, outside the plot (the time cursor never covers it)
     g.selectAll("text.sk").data([0]).join("text").attr("class", "sk axis-title").attr("x", m.l - 5).attr("y", Math.max(motH - 13, 21)).attr("text-anchor", "end")
@@ -170,6 +171,9 @@ function render() {
   cg.select(".thr").attr("x1", m.l).attr("x2", w - m.r).attr("y1", yc(thr)).attr("y2", yc(thr)).attr("stroke", "#77777f").attr("stroke-dasharray", "4 3");
   cg.select(".thrt").attr("x", m.l + 4).attr("y", yc(thr) - 4).attr("stroke", "#fff").attr("stroke-width", 3).attr("paint-order", "stroke").attr("text-anchor", "start").text(ball ? "touch: within 40 px" : "success threshold 95 %");
   cg.select(".yt").attr("x", 4).attr("y", covTop - 8).text(ball ? "pusher–ball distance" : "block–goal coverage");
+  // the threshold's label starts after the track title when the two would share a line
+  const ytEnd = 4 + cg.select(".yt").node().getComputedTextLength() + 10;
+  if (Math.abs((yc(thr) - 4) - (covTop - 8)) < 12) cg.select(".thrt").attr("x", Math.max(m.l + 4, ytEnd));
   svg.selectAll("text.xt").data([0]).join("text").attr("class", "xt axis-title").attr("x", w - m.r).attr("y", h - 2).attr("text-anchor", "end")
     .text("time step t (10 Hz) · drag = select window · click = move cursor");
   const covLine = d3.line().defined((d) => d[1] !== null).x((d) => x(d[0])).y((d) => yc(d[1]));

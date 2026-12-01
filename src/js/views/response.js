@@ -70,15 +70,16 @@ const key = (p) => `${p.strat}${p.h}`;
 
 function render() {
   const n = state.brushed ? state.brushed.size : DATA.seeds.length;
-  const { w, h } = size(root.node());
-  svg.attr("width", w).attr("height", h);
+  // the note is written before the panel is measured, so a longer note shrinks the plot instead of covering it
+  const measure = () => { const s_ = size(root.node()); svg.attr("width", s_.w).attr("height", s_.h); return s_; };
   const pts = points();
   // a cost that is not defined for the baseline (jump of async d4 h11) has no zero line to draw against
   if (!pts.length || !defined(state.ref, state.metric)) {
+    noteSel.html(`<b>n/a</b> for the baseline: ${NA_JUMP} · choose another baseline in A, or another question in the header`);
+    const { w, h } = measure();
     svg.selectAll("*").remove();
     svg.append("text").attr("x", w / 2).attr("y", h / 2).attr("text-anchor", "middle").attr("font-size", 11).attr("fill", COLOR.muted)
       .text(`${METRICS[state.metric].btn}: n/a for the baseline ${label(state.ref)}`);
-    noteSel.html(`<b>n/a</b> for the baseline: ${NA_JUMP} · choose another baseline in A, or another question in the header`);
     return;
   }
   const naIds = DATA.schedules.filter((q) => !q.replicate && !defined(q.schedule, state.metric)).map((q) => q.schedule);
@@ -88,6 +89,7 @@ function render() {
   noteSel.html(state.brushed
     ? `${isS() ? "Success" : Mt.btn} on the <b>${n} start states selected in C</b>, black line = the baseline (Esc clears)${isS() ? " · nothing filled: the selection was made from the outcomes" : ""}`
     : `Point = that schedule's ${what} (mean of three runs on the same ${n} start states); black line = the baseline · ${isS() ? "filled = unlikely to be chance (FDR 5 %) · dashed outline = not compared with this baseline" : `<b>${Mt.label}</b>: higher = pays more (costs are described, not tested, so nothing is filled)`} · lines = the baseline's and the candidate's series, small hollow = each of their three runs · faint points = the other schedules (hover a strategy in the legend to show its lines) · click = candidate, shift-click = baseline${naIds.length ? ` · <b>n/a</b> (no point) for ${naIds.map(label).join(", ")}: ${NA_JUMP}` : ""}`);
+  const { w, h } = measure();
   const m = { l: 54, r: 30, t: 10, b: 34 };  // room for absolute tick labels ("100 %") next to the axis title
   const x = d3.scaleLinear().domain([-0.45, LATENCIES[LATENCIES.length - 1] + 0.45]).range([m.l, w - m.r]);
   // the scale covers exactly 0 … 100 % success, shifted so that the baseline sits at 0
@@ -114,7 +116,12 @@ function render() {
     .call((g) => g.select(".domain").remove());
   svg.selectAll("text.yt").data([0]).join("text").attr("class", "axis-title yt")
     .attr("transform", `translate(10,${(m.t + h - m.b) / 2}) rotate(-90)`).attr("text-anchor", "middle")
-    .text(isS() ? "success (mean of three runs)" : `${Mt.btn.toLowerCase()} (${Mt.pct ? "%" : "px"}, mean of three runs) · up = pays more`);
+    .text(isS() ? "success (mean of three runs)" : `${Mt.btn.toLowerCase()} (${Mt.pct ? "%" : "px"}, mean of three runs) · up = pays more`)
+    .each(function () {  // shorten the title until it fits the plot's height
+      const room = h - m.b - m.t, opts = isS() ? ["success (mean of three runs)", "success (mean of 3 runs)", "success"]
+        : [`${Mt.btn.toLowerCase()} (${Mt.pct ? "%" : "px"}, mean of three runs) · up = pays more`, `${Mt.btn.toLowerCase()} (${Mt.pct ? "%" : "px"}, mean of 3 runs)`, `${Mt.btn.toLowerCase()} (${Mt.pct ? "%" : "px"})`];
+      for (const o of opts) { this.textContent = o; if (this.getComputedTextLength() <= room) break; }
+    });
   svg.selectAll("g.xax").data([0]).join("g").attr("class", "axis xax").attr("transform", `translate(0,${h - m.b})`)
     .call(d3.axisBottom(x).tickValues(LATENCIES).tickSize(3).tickFormat((d) => (d === state.dfocus ? `${d} = my latency` : d))).call((q) => q.select(".domain").attr("stroke", "#c9c9cf"));
   svg.selectAll("line.zero").data([0]).join("line").attr("class", "zero").attr("x1", m.l).attr("x2", w - m.r)
@@ -202,9 +209,23 @@ function render() {
     .attr("text-anchor", (r) => (side(r) ? (toLeft(r) ? "end" : "start") : "middle")).attr("font-size", 10.5)
     .attr("font-weight", 800).attr("fill", (r) => (r.k === "cand" ? "#9a6a00" : COLOR.ref))
     .attr("stroke", "#fafafb").attr("stroke-width", 3).attr("paint-order", "stroke").text((r) => r.t);
+  // a word never leaves the plot: near the left axis it is anchored at its start, near the bottom it goes above
+  rg.select("text.who").each(function (r) {
+    const bb = this.getBBox(), X0 = px(r.p) + bb.x, X1 = X0 + bb.width, Y1 = y(r.p.v) + bb.y + bb.height;
+    if (X0 < m.l + 2) d3.select(this).attr("text-anchor", "start").attr("x", m.l + 2 - px(r.p));
+    else if (X1 > w - 2) d3.select(this).attr("text-anchor", "end").attr("x", w - 2 - px(r.p));
+    if (Y1 > h - m.b - 1) d3.select(this).attr("y", -11);
+  });
   rg.select("text.dv").attr("x", -10).attr("text-anchor", "end").attr("y", (r) => (y(0) - y(r.p.v)) / 2 + 4).attr("font-size", 10.5).attr("font-weight", 800)
     .attr("fill", "#9a6a00").attr("stroke", "#fafafb").attr("stroke-width", 3).attr("paint-order", "stroke")
     .text((r) => (r.k === "cand" && Math.abs(y(0) - y(r.p.v)) > 16 ? pts100(r.p.v) : ""));
+  // the difference label moves to the right of its line when it would cover the baseline's word
+  const whoRef = rg.filter((r) => r.k === "ref").select("text.who").node();
+  rg.filter((r) => r.k === "cand").select("text.dv").each(function () {
+    if (!whoRef || !this.textContent) return;
+    const a = this.getBoundingClientRect(), b = whoRef.getBoundingClientRect();
+    if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) d3.select(this).attr("x", 10).attr("text-anchor", "start");
+  });
 
   // the zero-line label goes to the side away from the baseline's own point
   const zText = `baseline ${fmtMetric(state.metric, base)}${isS() ? " success" : Mt.pct ? " idle" : " px"}`;
@@ -214,7 +235,9 @@ function render() {
     const ty = y(0) + (below ? 12 : -4);
     if (ty - 10 < m.t || ty > h - m.b) continue;
     const x0 = left ? m.l + 4 : w - m.r - 3 - zw;
-    const hits = pts.flatMap((p) => [p.v, ...p.re].map((v) => [px(p), y(v)]))
+    // points and the series' end labels ("h4") are what the label must not cover
+    const ends = lines.filter((l) => pairKeys.has(l.k)).flatMap((l) => { const q = l.ps[l.ps.length - 1]; return [0, 8, 16].map((dx) => [lx(q) + 9 + dx, y(q.v)]); });
+    const hits = pts.flatMap((p) => [p.v, ...p.re].map((v) => [px(p), y(v)])).concat(ends)
       .filter(([qx, qy]) => qx > x0 - 7 && qx < x0 + zw + 7 && qy > ty - 15 && qy < ty + 6).length;
     spots.push({ left, ty, hits });
   }

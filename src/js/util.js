@@ -11,6 +11,7 @@ export const COLOR = {
 export const STRAT_COLOR = { sync: "#0072B2", naive: "#D55E00", inpaint: "#009E73" };
 // redundant shape encoding so that strategy identity never depends on hue alone
 export const STRAT_SYMBOL = { sync: d3.symbolCircle, naive: d3.symbolSquare, inpaint: d3.symbolDiamond };
+export const STRAT_GLYPH = { sync: "●", naive: "■", inpaint: "◆" };
 
 // The four questions LagLens asks, as one choice that drives both A and B. Each strategy pays for
 // latency with a different cost, so every metric after "success" is named after who pays it.
@@ -20,7 +21,7 @@ export const METRICS = {
   success_rate: { btn: "Success", sub: "outcome", label: "success rate", ep: "success", rate: true, pct: true,
     note: "share of the 30 episodes that end with more than 95 % of the T-block in the goal" },
   idle_frac_mean: { btn: "Idle", sub: "what sync pays", label: "idle share", ep: "idle_frac", pct: true,
-    note: "share of steps in which the robot holds still while the policy thinks: the price sync pays" },
+    note: "share of steps in which the robot waits for a plan with no new action (it only settles onto its last target): the price sync pays" },
   think_motion_mean: { btn: "Outdated plan", sub: "what async pays", label: "robot motion while a plan is computed (px)", ep: "think_motion_mean",
     note: "how far the robot moved between the camera picture a plan was made from and the moment that plan was ready: the plan was made for a scene that has since changed (the price async pays; sync waits, so it moves less)" },
   jump_mean: { btn: "Jump", sub: "what naive async pays", label: "jump at a chunk switch (px, mean per switch)", ep: "jump_mean",

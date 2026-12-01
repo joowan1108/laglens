@@ -77,8 +77,14 @@ with sync_playwright() as p:
     S = lambda k: pg.evaluate(f"window.LagLens.state[{k!r}]")
 
     ok("guide shown on first visit", pg.is_visible("#guide"))
-    pg.click("#guideClose")
-    ok("guide closes", not pg.is_visible("#guide"))
+    steps = 1
+    while pg.inner_text("#guideNext") != "Start exploring" and steps < 20:
+        pg.click("#guideNext"); steps += 1
+    ok("guide is a step-by-step tour that highlights each view (7 steps)", steps == 7 and pg.locator(".tour-focus").count() == 1
+       and pg.evaluate("document.querySelector('.tour-focus').id") == "pE")
+    pg.click("#guideNext")
+    ok("guide closes", not pg.is_visible("#guide") and pg.locator(".tour-focus").count() == 0)
+    ok("the header names the compared pair with role and strategy", "baseline" in pg.inner_text("#pairChip") and "candidate" in pg.inner_text("#pairChip"))
     # A pair overview and B latency response are both on screen, side by side
     ok("A pair overview and B latency response are shown together", pg.is_visible("#pairs") and pg.is_visible("#response")
        and pg.locator("#pA").bounding_box()["x"] < pg.locator("#pB").bounding_box()["x"])
@@ -247,6 +253,9 @@ with sync_playwright() as p:
     pg.evaluate("window.LagLens.update({ref:'sync_d4_h4', cand:'inpaint_d4_h4', dfocus:2})"); pg.wait_for_timeout(300)
     vis = pg.evaluate("[...document.querySelectorAll('#response g.sl')].filter(g=>+g.getAttribute('opacity')>0).map(g=>d3.select(g).datum().k)")
     ok("B draws lines only for the baseline's and the candidate's series", sorted(vis) == ["inpaint4", "sync4"])
+    pg.evaluate("window.LagLens.update({brushed: new Set([1000,1001,1002,1003,1004])})"); pg.wait_for_timeout(300)
+    ok("A's ranking follows a selection made in C (and is not tested on it)", "5 selected" in pg.inner_text("#pairs") and pg.locator("#pairs g.rr rect.tie").count() == 0)
+    pg.evaluate("window.LagLens.update({brushed: null})"); pg.wait_for_timeout(200)
     ok("A's note never covers the matrix (d = 2 with the pair at d = 4)", pg.evaluate("document.querySelector('#pairs svg').getBoundingClientRect().bottom <= document.querySelector('#pairNote').getBoundingClientRect().top + 1"))
     pg.click("#resetBtn"); ok("reset", S("ref") == "sync_d4_h4" and S("cand") == "inpaint_d4_h4" and S("metric") == "success_rate")
     pg.set_viewport_size({"width": 1366, "height": 800}); pg.wait_for_timeout(500)
@@ -265,9 +274,9 @@ with sync_playwright() as p:
        and pg.evaluate("window.LagLens.DATA.runs.has('naive_d4_h4_r1') && window.LagLens.DATA.runs.has('inpaint_d4_h4_r1')")
        and pg.locator("#seedtable rect.runsel").count() == 2)
     ok("D's card shows the replayed run's outcome (naive d4 h4, seed 1017: ✗ in run 0, ✓ in re-run 1)",
-       pg.evaluate("[...document.querySelectorAll('#timeline text')].some(t=>t.textContent==='baseline ✓')"))
+       pg.evaluate("[...document.querySelectorAll('#timeline text')].some(t=>t.textContent.startsWith('baseline ✓'))"))
     pg.click("#runSeg button:has-text('0')"); pg.wait_for_timeout(500)
-    ok("D's run switch goes back to run 0", S("run") == 0 and pg.evaluate("[...document.querySelectorAll('#timeline text')].some(t=>t.textContent==='baseline ✗')"))
+    ok("D's run switch goes back to run 0", S("run") == 0 and pg.evaluate("[...document.querySelectorAll('#timeline text')].some(t=>t.textContent.startsWith('baseline ✗'))"))
 
     # task switch: Catch the ball reloads all four views with its own data (same schedules and seeds)
     pg.click("#taskSeg button:has-text('Catch the ball')")
