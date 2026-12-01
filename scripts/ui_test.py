@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 def expected_frames(csv_path):
     """Independent recomputation of A's frames: per start state, successes over the three runs of each
     schedule (0-3); exact two-sided sign-flip test on the 30 differences over the comparable pairs,
-    Benjamini-Hochberg at 5 %; returns the number of framed ordered cells (2 per pair)."""
+    Benjamini-Hochberg at 5 %; returns the number of framed pairs and of compared pairs."""
     import csv, itertools
     k = {}
     for r in csv.DictReader(open(csv_path)):
@@ -43,16 +43,14 @@ def expected_frames(csv_path):
         ps.append(signflip([k[b][s] - k[a][s] for s in k[a]]))
     ps.sort(); m = len(ps); q = [0.0] * m; run = 1.0
     for i in range(m - 1, -1, -1): run = min(run, ps[i] * m / (i + 1)); q[i] = run
-    return 2 * sum(x < 0.05 for x in q), m
+    return sum(x < 0.05 for x in q), m
 
 NFR, NCMP = expected_frames(ROOT / "src" / "data" / "episodes.csv")
 import json as _json
 _SCH = [x for x in _json.load(open(ROOT / "src" / "data" / "schedules.json")) if not x["replicate"]]
 N_P = len(_SCH)  # PushT schedules
-K4 = sum(x["latency"] == 4 or (x["latency"] == 0 and x["strategy"] == "sync") for x in _SCH)  # A at d = 4
 N_C = sum(1 for x in _json.load(open(ROOT / "src" / "data" / "catch" / "schedules.json")) if not x["replicate"])
-NNC = 2 * (N_P * (N_P - 1) // 2 - NCMP)
-click_label = lambda pg, cls, sid: pg.evaluate(f"[...document.querySelectorAll('#pairs text.{cls}')].find(t=>d3.select(t).datum().id==='{sid}').dispatchEvent(new MouseEvent('click',{{bubbles:true}}))")
+FRAMES = "[...document.querySelectorAll('#pairs rect.pc')].filter(r=>r.getAttribute('stroke')==='#1d1d1f').length"
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -89,34 +87,30 @@ with sync_playwright() as p:
     ok("A pair overview and B latency response are shown together", pg.is_visible("#pairs") and pg.is_visible("#response")
        and pg.locator("#pA").bounding_box()["x"] < pg.locator("#pB").bounding_box()["x"])
     npc = pg.locator("#pairs rect.pc").count()
-    ok(f"A opens at my latency d = 4, like the default pair: the schedules at d = 4 plus the sync d0 references ({K4} × {K4})", S("dfocus") == 4 and npc == K4 * K4)
-    ok("pair overview frames pairs whose paired difference is unlikely to be chance",
-       pg.evaluate("[...document.querySelectorAll('#pairs rect.pc')].filter(r=>r.getAttribute('stroke')==='#1d1d1f').length") > 0)
+    uniq = pg.evaluate("new Set([...document.querySelectorAll('#pairs rect.pc')].map(r=>{const q=d3.select(r).datum(); return [q.r,q.c].sort().join('|')})).size")
+    selfp = pg.evaluate("[...document.querySelectorAll('#pairs rect.pc')].filter(r=>{const q=d3.select(r).datum(); return q.r===q.c}).length")
+    ok(f"A draws each of the {NCMP} compared pairs exactly once: no diagonal, no mirrored cells, no hatched pairs", npc == NCMP and uniq == NCMP and selfp == 0
+       and pg.locator("#pairs rect.pc[fill^='url']").count() == 0)
+    blocks = pg.evaluate("[...document.querySelectorAll('#pairs rect.pc')].reduce((a,r)=>{const b=d3.select(r).datum().block; a[b]=(a[b]||0)+1; return a},{})")
+    ok("A is two same-latency triangles (36 + 36), a latency-cost grid (27) and a d = 0 triangle (3)", blocks == {"d4": 36, "d2": 36, "lat": 27, "d0": 3})
+    ok("pair overview frames pairs whose paired difference is unlikely to be chance", pg.evaluate(FRAMES) > 0)
     cell = pg.evaluate("""(()=>{const c=[...document.querySelectorAll('#pairs rect.pc')].map(r=>d3.select(r).datum())
-      .findIndex(q=>!q.diag && q.r.id==='sync_d4_h8' && q.c.id==='naive_d4_h8'); return c;})()""")
+      .findIndex(q=>q.r==='sync_d4_h8' && q.c==='naive_d4_h8'); return c;})()""")
     pg.locator("#pairs rect.pc").nth(cell).hover(force=True)
     ok("pair overview tooltip gives rescued / lost start states and the chance level",
        pg.is_visible("#tooltip") and "rescued" in pg.inner_text("#tooltip") and "chance" in pg.inner_text("#tooltip"))
     pg.locator("#pairs rect.pc").nth(cell).click(force=True)
-    ok("clicking a cell sets baseline (row) and candidate (column)", S("ref") == "sync_d4_h8" and S("cand") == "naive_d4_h8")
+    ok("clicking a cell sets baseline (column) and candidate (row)", S("ref") == "sync_d4_h8" and S("cand") == "naive_d4_h8")
     ok("the selected pair is marked in the overview", pg.locator("#pairs rect.cur").count() == 1)
-    # "my latency": only the schedules at d = 4 (+ sync d0 reference), values printed in the cells
-    pg.click("#pairControls .dseg button:has-text('d = 4')"); pg.wait_for_timeout(300)
-    ok(f"A latency filter keeps the d = 4 schedules plus the d0 references ({K4} × {K4})", S("dfocus") == 4 and pg.locator("#pairs rect.pc").count() == K4 * K4)
     pg.set_viewport_size({"width": 1920, "height": 1080}); pg.wait_for_timeout(500)
-    ncmp_cells = pg.evaluate("[...document.querySelectorAll('#pairs rect.pc')].filter(r=>{const q=d3.select(r).datum(); return !q.nc && !q.diag}).length")
-    ok("A prints the difference in every compared cell when the cells are large enough, else in none", pg.locator("#pairs text.pv").count() in (0, ncmp_cells))
+    ok("A prints the difference in every cell when the cells are large enough, else in none", pg.locator("#pairs text.pv").count() in (0, NCMP))
     pg.set_viewport_size({"width": 1600, "height": 940}); pg.wait_for_timeout(500)
     ok("B names my latency on its axis, without a shaded band", pg.locator("#response rect.dband").count() == 0 and "my latency" in pg.inner_text("#response"))
-    pg.click("#pairControls .dseg button:has-text('all latencies')"); pg.wait_for_timeout(300)
-    ok("A back to all latencies", S("dfocus") is None and pg.locator("#pairs rect.pc").count() == N_P * N_P)
-    nfr = pg.evaluate("[...document.querySelectorAll('#pairs rect.pc')].filter(r=>r.getAttribute('stroke')==='#1d1d1f').length")
-    log.append(f"framed ordered cells: {nfr}")
-    ok(f"A frames are corrected over the {NCMP} comparable pairs (FDR): {NFR} framed ordered cells in PushT ({NFR // 2} pairs)", nfr == NFR)
-    nnc = pg.evaluate("[...document.querySelectorAll('#pairs rect.pc')].filter(r=>d3.select(r).datum().nc).length")
-    ok(f"A hatches the {NNC // 2} pairs that are not compared ({NNC} ordered cells), not clickable", nnc == NNC)
-    ok("a pair with d = 0 is compared only at the same h", pg.evaluate("""(()=>{const c=[...document.querySelectorAll('#pairs rect.pc')].map(r=>d3.select(r).datum());
-      const f=(a,b)=>c.find(q=>!q.diag&&q.r.id===a&&q.c.id===b); return !!f('sync_d0_h4','inpaint_d2_h8').nc && !f('sync_d0_h8','inpaint_d2_h8').nc;})()"""))
+    nfr = pg.evaluate(FRAMES)
+    log.append(f"framed cells: {nfr}")
+    ok(f"A frames are corrected over the {NCMP} compared pairs (FDR): {NFR} framed pairs in PushT, recomputed independently", nfr == NFR)
+    ok("a pair across latencies keeps strategy and h, and d = 0 is compared only at the same h", pg.evaluate("""(()=>{const c=[...document.querySelectorAll('#pairs rect.pc')].map(r=>d3.select(r).datum());
+      const P=(i)=>i.split('_'); return c.every(q=>{const a=P(q.r), b=P(q.c); return a[1]===b[1] || (a[2]===b[2] && (a[0]===b[0] || a[1]==='d0'))});})()"""))
     pg.evaluate("window.LagLens.update({ref:'sync_d2_h4', cand:'inpaint_d2_h4'})"); pg.evaluate("window.LagLens.update({cand:'inpaint_d4_h8'})"); pg.wait_for_timeout(200)
     ok("a candidate that is not comparable with the baseline is refused, nothing is moved, and A says why",
        S("ref") == "sync_d2_h4" and S("cand") == "inpaint_d2_h4" and "not compared with the current baseline" in pg.inner_text("#pairNote"))
@@ -137,9 +131,9 @@ with sync_playwright() as p:
     zero = lambda: pg.evaluate("[...document.querySelectorAll('#response g.pm')].map(g=>d3.select(g).datum()).find(p=>p.id===window.LagLens.state.ref).v")
     ok("B puts the baseline chosen in A on the zero line", zero() == 0)
     v_before = pg.evaluate("d3.select([...document.querySelectorAll('#response g.pm')].find(g=>d3.select(g).datum().id==='naive_d4_h8')).datum().v")
-    click_label(pg, "rowL", "sync_d0_h8"); pg.wait_for_timeout(200)
+    pg.evaluate("""[...document.querySelectorAll('#pairs rect.pc')].find(r=>{const q=d3.select(r).datum(); return q.r==='sync_d0_h8' && q.c==='naive_d4_h8'}).dispatchEvent(new MouseEvent('click',{bubbles:true}))"""); pg.wait_for_timeout(200)
     v_after = pg.evaluate("d3.select([...document.querySelectorAll('#response g.pm')].find(g=>d3.select(g).datum().id==='naive_d4_h8')).datum().v")
-    ok("a row label in A sets only the baseline, and B's values change with it", S("cand") == "naive_d4_h8" and S("ref") != "sync_d4_h8" and v_before != v_after)
+    ok("a latency-cost cell sets the lower latency as baseline, and B's values change with it", S("cand") == "naive_d4_h8" and S("ref") == "sync_d0_h8" and v_before != v_after)
     pg.locator("#pairs rect.pc").nth(cell).click(force=True)
     ok("B marks the candidate's distance to the baseline", pg.locator("#response g.rg").count() >= 1)
     n = {sel: pg.locator(sel).count() for sel in ["#response g.pm", "#seedtable rect.c", "#seedtable g.db, #seedtable text.dconst", "#workspace g.wp", "#pairs rect.pc", "#timeline .bars rect", "#timeline .think rect"]}
@@ -175,7 +169,7 @@ with sync_playwright() as p:
     ok("the question in the header (Jump) changes A, B and C together", S("metric") == "jump_mean" and "mean per switch" in pg.inner_text("#seedtable")
        and "jump" in pg.inner_text("#responseNote") and "pays" in pg.inner_text("#pairNote")
        and pg.evaluate("d3.select(document.querySelector('#pairs rect.cur')).datum().v") != v0)
-    ok("costs are described, not tested: no frames in A", pg.evaluate("[...document.querySelectorAll('#pairs rect.pc')].filter(r=>r.getAttribute('stroke')==='#1d1d1f').length") == 0)
+    ok("costs are described, not tested: no frames in A", pg.evaluate(FRAMES) == 0)
     # async d4 h11 runs every chunk to its end: its jump is undefined and must read n/a, never 0
     ref0, cand0 = S("ref"), S("cand")
     pg.evaluate("window.LagLens.update({ref:'sync_d4_h11', cand:'naive_d4_h11'})"); pg.wait_for_timeout(400)
@@ -187,7 +181,7 @@ with sync_playwright() as p:
     ok("an undefined baseline jump: B says n/a instead of drawing against a zero line", "n/a for the baseline" in pg.inner_text("#responseNote"))
     pg.evaluate(f"window.LagLens.update({{ref:'{ref0}', cand:'{cand0}'}})"); pg.wait_for_timeout(300)
     pg.click("#metricSeg button:has-text('Success')"); pg.wait_for_timeout(300)
-    ok("back to success: frames return", pg.evaluate("[...document.querySelectorAll('#pairs rect.pc')].filter(r=>r.getAttribute('stroke')==='#1d1d1f').length") == NFR)
+    ok("back to success: frames return", pg.evaluate(FRAMES) == NFR)
     ok("C re-run cells: two narrow cells per schedule and start state", pg.locator("#seedtable rect.cr").count() == 2 * 2 * 30)
     ok("C shows two outcome cells (baseline, candidate) per start state", pg.locator("#seedtable rect.c").count() == 2 * 30)
     ok("C groups rows by baseline→candidate change", pg.locator("#seedtable g.band").count() >= 2)
@@ -207,7 +201,7 @@ with sync_playwright() as p:
     br = pg.evaluate("window.LagLens.state.brushed ? window.LagLens.state.brushed.size : 0")
     ok("C brush selects seeds", br > 0)
     ok("A and B recompute on the selected seeds (cross-filter)", "selected in C" in pg.inner_text("#responseNote") and "selected" in pg.inner_text("#pairNote"))
-    ok("no significance frames on a selection made in C (circular)", pg.evaluate("[...document.querySelectorAll('#pairs rect.pc')].filter(r=>r.getAttribute('stroke')==='#1d1d1f').length") == 0)
+    ok("no significance frames on a selection made in C (circular)", pg.evaluate(FRAMES) == 0)
     dimmed = pg.evaluate("[...document.querySelectorAll('#seedtable rect.c')].filter(r=>+r.getAttribute('opacity')<0.5).length")
     ok("C rows outside the selection are dimmed", dimmed > 0 or br == 30)
     pg.keyboard.press("Escape"); ok("Esc clears seed selection", S("brushed") is None)
@@ -255,7 +249,9 @@ with sync_playwright() as p:
     ok("the ranking follows 'my latency'", all("_d2_" in pg.evaluate("[...document.querySelectorAll('#pairs g.rr')].map(g=>d3.select(g).datum().id)")[i] for i in range(9)))
     pg.evaluate("window.LagLens.update({dfocus:null})")
     pg.evaluate("window.LagLens.update({ref:'sync_d4_h8', cand:'naive_d4_h8'})")
-    click_label(pg, "colL", "sync_d0_h8"); pg.wait_for_timeout(200); ok("a column label in A sets only the candidate", S("cand") == "sync_d0_h8" and S("ref") == "sync_d4_h8")
+    pg.click("#pairControls button.swap"); pg.wait_for_timeout(200)
+    ok("⇄ swap exchanges baseline and candidate; A marks the same cell, dashed, and says it is seen the other way round",
+       S("ref") == "naive_d4_h8" and S("cand") == "sync_d4_h8" and pg.locator("#pairs rect.cur[stroke-dasharray]").count() == 1 and "swapped" in pg.inner_text("#pairNote"))
     pg.evaluate("window.LagLens.update({ref:'sync_d4_h4', cand:'inpaint_d4_h4', dfocus:2})"); pg.wait_for_timeout(300)
     vis = pg.evaluate("[...document.querySelectorAll('#response g.sl')].filter(g=>+g.getAttribute('opacity')>0).map(g=>d3.select(g).datum().k)")
     ok("B draws lines only for the baseline's and the candidate's series", sorted(vis) == ["inpaint4", "sync4"])

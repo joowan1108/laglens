@@ -155,3 +155,6 @@ svg text { -webkit-user-select: none; user-select: none; }
 .pairchip .role { font-weight: 800; }
 .pairchip .role i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 3px; vertical-align: -1px; }
 .pairchip .arr { color: var(--muted); margin: 0 2px; }
+/* A: "my latency" lead and the swap button */
+.controls .lead2 { font-size: 11px; color: var(--muted); }
+.controls button.swap { padding: 1px 8px; font-size: 11.5px; font-weight: 600; }

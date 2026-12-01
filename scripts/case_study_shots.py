@@ -45,7 +45,8 @@ with sync_playwright() as p:
     for pg in (full, part):
         pg.on("pageerror", lambda e: errs.append(str(e)))
     for name, q, sels, js in SHOTS:
-        pg = full if sels is None else part
+        # A's cells need the full width: the A + B figure is taken at 1920 too
+        pg = full if sels is None or "#pA" in sels else part
         # C alone gets a taller window, so its 30 rows are tall enough to read in print
         part.set_viewport_size({"width": 1440, "height": 1250 if sels == ["#pC"] else 900})
         pg.goto(f"http://127.0.0.1:{port}/index.html?noguide&{q}")

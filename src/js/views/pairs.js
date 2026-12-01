@@ -1,16 +1,21 @@
-// View A, Pair Overview: an overview of every baseline → candidate comparison, so that the pair is
-// chosen from what the data show instead of from a drop-down. Rows = baseline, columns = candidate,
-// both ordered strategy → h → d. A cell's colour is the mean paired difference candidate − baseline
-// over the same start states for the question chosen in the bar (purple = candidate better, grey =
-// candidate worse, white = no difference), over all three runs of each schedule; a dark frame marks
-// success differences that are unlikely to be chance (see seedTest below; costs are described, not
-// tested). Click a cell = load that pair.
+// View A, Pair Overview: every comparison LagLens makes, each drawn exactly once, so that the pair is
+// chosen from what the data show. Only pairs with one cause are compared (data.comparable), and the
+// layout is built from that rule instead of hatching a full matrix (no mirrored cells, no diagonal):
+//   · one lower triangle per latency (d = 4 above, d = 2 below): which strategy and h to choose at a
+//     latency; row = candidate, column = baseline (columns are named on the diagonal);
+//   · a latency-cost grid beside d = 4: the same strategy and h at a higher latency (d0→2, d0→4, 2→4;
+//     async starts from sync d0, since at d = 0 all strategies are the same schedule);
+//   · a small d = 0 triangle beside d = 2: sync's horizons without latency.
+// 36 + 36 + 27 + 3 = the 102 comparable pairs. A cell's colour is the mean paired difference candidate −
+// baseline over the same start states for the question chosen in the bar (purple = candidate better,
+// grey = worse), over all three runs of each schedule; a dark frame marks success differences that are
+// unlikely to be chance (see seedTest below; costs are described, not tested). Click a cell = that pair;
+// "⇄ swap" exchanges baseline and candidate.
 import { state, update, bus } from "../state.js";
 import { DATA, STRATEGIES, STRAT_SHORT, HORIZONS, LATENCIES, label, aggregate, aggregateRuns, comparable, whyNot, reruns, rerunFlipText, defined } from "../data.js";
-import { COLOR, STRAT_COLOR, STRAT_SYMBOL, METRICS, fmtMetric, showTip, hideTip, size, NA_JUMP } from "../util.js";
+import { COLOR, STRAT_COLOR, STRAT_SYMBOL, STRAT_GLYPH, METRICS, fmtMetric, showTip, hideTip, size, NA_JUMP } from "../util.js";
 
 const BETTER = "#5e3c99", WORSE = "#8a8a92", MID = "#f7f7f8";
-const ORDER_H = [4, 8, 11];
 // The colour scale is fixed per question and task, so a colour means the same difference under every
 // filter: ±60 points for success and idle share; for the px costs the largest paired difference
 // among the comparable pairs of the task.
@@ -29,27 +34,23 @@ function scale() {
   return scaleCache.v;
 }
 const isSuccess = () => state.metric === "success_rate";
-let root, svg, noteSel;
+let root, svg, noteSel, hoverId = null;
 
 export function initPairs() {
   root = d3.select("#pairs");
   svg = root.append("svg");
-  // hatch for the pairs that are not compared (see data.comparable)
-  svg.append("defs").append("pattern").attr("id", "nc").attr("patternUnits", "userSpaceOnUse").attr("width", 6).attr("height", 6)
-    .attr("patternTransform", "rotate(45)").append("rect").attr("width", 0.8).attr("height", 6).attr("fill", "#dcdce2");  // faint, so it never reads as the solid grey of "worse"
   noteSel = d3.select("#pairNote");
-  // legend in one line above the matrix, so the matrix gets the whole panel
-  // "my latency": keep only the schedules at one latency, plus sync d0 as the no-latency reference
   const ctr = d3.select("#pairControls");
-  const seg = ctr.append("span").attr("class", "seg dseg").attr("title", "the latency your robot has: show only the schedules at that latency (plus sync d = 0, the no-latency reference)");
+  // "my latency": which latency the ranking strip ranks (and which triangle is named as yours)
+  ctr.append("span").attr("class", "lead2").text("my latency");
+  const seg = ctr.append("span").attr("class", "seg dseg").attr("title", "the latency your robot has: the ranking lists the schedules at that latency");
+  seg.selectAll("button").data([2, 4]).join("button").text((d) => `d = ${d}`).on("click", (ev, d) => update({ dfocus: d }));
+  ctr.append("button").attr("class", "swap").attr("title", "exchange baseline and candidate (every view follows)").text("⇄ swap")
+    .on("click", () => update({ ref: state.cand, cand: state.ref }));
   ctr.append("span").attr("class", "plgwrap");
-  seg.selectAll("button").data([null, 2, 4]).join("button").text((d) => (d === null ? "all latencies" : `d = ${d}`))
-    .on("click", (ev, d) => update({ dfocus: d }));
   ctr.select(".plgwrap").html(`<span class="plg" title="candidate − baseline, percentage points of success on the same start states"><span class="it"><span class="lo"></span> <span class="ramp"></span> <span class="hi"></span></span>
     <span class="it fritem"><span class="fr"></span><span class="fam">unlikely chance (FDR 5 %)</span></span>
-    <span class="it" title="compared: two schedules at the same latency d (a choice you can make), or the same strategy and h at two latencies (what more latency costs), or a schedule against d = 0 at the same h (how far it is from having no latency; at d = 0 all strategies are the same). Every other pair mixes two causes."><span class="nc"></span>not compared</span>
-    <span class="it"><span class="cu"></span>current pair</span>
-    <span class="it"><b>row</b>&nbsp;= baseline · <b>column</b>&nbsp;= candidate</span></span>`);
+    <span class="it"><span class="cu"></span>current pair</span></span>`);
   bus.on("change.pairs", (keys) => {
     if (["task", "ref", "cand", "metric", "brushed", "dfocus", "blocked"].some((k) => keys.has(k))) render();
   });
@@ -57,32 +58,35 @@ export function initPairs() {
 }
 export function resizePairs() { render(); }
 
-function schedules() {
-  const out = [];
-  for (const s of STRATEGIES) for (const h of ORDER_H) for (const d of LATENCIES) {
-    const id = `${s}_d${d}_h${h}`;
-    if (!DATA.schedById.has(id)) continue;
-    if (state.dfocus !== null && d !== state.dfocus && !(s === "sync" && d === 0)) continue;
-    out.push({ id, s, h, d });
-  }
-  return out;
-}
-
 // higher is better only for the success rate; the other questions are costs (lower is better)
 const sign = () => (state.metric === "success_rate" ? 1 : -1);
+// the nine strategy × h families, in the order of rows and columns
+const FAM = STRATEGIES.flatMap((s) => HORIZONS.map((h) => ({ s, h })));
+const sid = (f, d) => `${f.s}_d${d}_h${f.h}`;
+const LAT = [{ k: "0→2", a: 0, b: 2 }, { k: "0→4", a: 0, b: 4 }, { k: "2→4", a: 2, b: 4 }];
+// the baseline of a latency step: async has no d = 0 schedule, it starts from sync d0 (the same schedule)
+const from = (f, d) => (d === 0 ? `sync_d0_h${f.h}` : sid(f, d));
+
+// The cells, each a (baseline, candidate) pair with its place: block (d4, d2, lat, d0), row, column.
+function layoutCells() {
+  const cells = [];
+  for (const d of [4, 2]) FAM.forEach((fr, i) => FAM.forEach((fc, j) => {
+    if (j < i) cells.push({ block: `d${d}`, i, j, r: sid(fc, d), c: sid(fr, d) });
+  }));
+  FAM.forEach((f, i) => LAT.forEach((L, j) => cells.push({ block: "lat", i, j, r: from(f, L.a), c: sid(f, L.b) })));
+  const S0 = FAM.filter((f) => f.s === "sync");
+  S0.forEach((fr, i) => S0.forEach((fc, j) => { if (j < i) cells.push({ block: "d0", i, j, r: sid(fc, 0), c: sid(fr, 0) }); }));
+  return cells.filter((q) => DATA.schedById.has(q.r) && DATA.schedById.has(q.c));
+}
 
 function render() {
-  const S = schedules(), n = S.length;
   const seeds = state.brushed;
-  const cells = [];
-  for (const r of S) for (const c of S) {
-    if (r.id === c.id) { cells.push({ r, c, diag: true }); continue; }
-    if (!comparable(r.id, c.id)) { cells.push({ r, c, nc: true }); continue; }
-    const a = aggregateRuns(c.id, state.metric, seeds, r.id);
-    const f = isSuccess() ? flips(r.id, c.id, seeds) : null;  // only the outcome is tested; costs are described
-    cells.push({ r, c, v: a.v, lo: a.lo, hi: a.hi, n: a.n, f, sig: !!f && f.sig, na: a.v === null });
-  }
   const M = scale(), Mt0 = METRICS[state.metric];
+  const cells = layoutCells().map((q) => {
+    const a = aggregateRuns(q.c, state.metric, seeds, q.r);
+    const f = isSuccess() ? flips(q.r, q.c, seeds) : null;  // only the outcome is tested; costs are described
+    return { ...q, v: a.v, lo: a.lo, hi: a.hi, n: a.n, f, sig: !!f && f.sig, na: a.v === null };
+  });
   const lim = Mt0.pct ? "60" : `${Math.round(M)} px or more`;
   d3.select("#pairControls .lo").text(isSuccess() ? `worse −${lim}` : `pays more +${lim}`);
   d3.select("#pairControls .hi").text(isSuccess() ? `+${lim} better` : `−${lim} pays less`);
@@ -90,100 +94,102 @@ function render() {
     const t = Math.max(-1, Math.min(1, (v * sign()) / M));
     return t >= 0 ? d3.interpolateRgb(MID, BETTER)(t) : d3.interpolateRgb(MID, WORSE)(-t);
   };
-
   d3.select("#pairControls .fritem").style("display", isSuccess() && !seeds ? null : "none");
   d3.select("#pairControls .dseg").selectAll("button").classed("on", (d) => d === state.dfocus);
-  d3.select("#pairControls .fam").attr("title", `all three runs of both schedules: exact sign-flip test on the start states (successes of the candidate minus the baseline's, 0–3 each), Benjamini–Hochberg corrected over the ${qValues().size} comparable pairs (false discovery rate 5 %)`);
-  // the note is complete (including the notice below) before the panel is measured, so a longer note
-  // shrinks the matrix instead of covering it
-  const cur = cells.find((q) => q.r.id === state.ref && q.c.id === state.cand);
-  const away = cur ? "" : `<span class="moved">the compared pair (<b>${label(state.ref)}</b> → <b>${label(state.cand)}</b>, shown in B–E) is not at this latency: click a cell to compare a pair here</span> · `;
-  noteSel.html(away + (state.blocked ? `<span class="moved">${state.blocked}</span> · ` : "") + (seeds
+  d3.select("#pairControls .fam").attr("title", `all three runs of both schedules: exact sign-flip test on the start states (successes of the candidate minus the baseline's, 0–3 each), Benjamini–Hochberg corrected over the ${qValues().size} compared pairs (false discovery rate 5 %)`);
+  // the current pair, in either orientation (⇄ swap shows it from the other side)
+  const cur = cells.find((q) => (q.r === state.ref && q.c === state.cand) || (q.r === state.cand && q.c === state.ref));
+  const flipped = cur && cur.r === state.cand;
+  // the note is complete before the panel is measured, so a longer note shrinks the cells instead of covering them
+  noteSel.html((state.blocked ? `<span class="moved">${state.blocked}</span> · ` : "") + (flipped ? `<span class="moved">the pair is swapped: its cell shows ${label(state.cand)} − ${label(state.ref)}, the other way round</span> · ` : "") + (seeds
     ? `Cell = ${isSuccess() ? "success" : Mt0.btn.toLowerCase()} difference (all three runs) on the <b>${seeds.size} start states selected in C</b> · <b>no frames</b>: the selection was made from these outcomes, so testing it again would be circular (Esc clears)`
     : `${isSuccess() ? `Cell = candidate's success minus the baseline's on the same ${DATA.seeds.length} start states, all three runs of each`
-      : `Cell = how much less (purple) or more (grey) the candidate pays: <b>${Mt0.label}</b> · no frames: costs are not tested`} · <b>click a cell</b> to compare · hatched: see the legend`));
+      : `Cell = how much less (purple) or more (grey) the candidate pays: <b>${Mt0.label}</b> · no frames: costs are not tested`} · triangles: row = candidate, column = baseline (named on the diagonal) · latency cost: lower → higher latency · only pairs with one cause are compared, each once · <b>click a cell</b> to compare`));
   const { w, h } = size(root.node());
   svg.attr("width", w).attr("height", h);
-  // the ranking strip takes the right side of the panel when there is room for it
-  const SW = w >= 380 ? Math.max(150, Math.min(240, Math.floor(w * 0.42))) : 0;
-  const m = { l: 70, t: 60, r: 6 + SW, b: 4 };  // room above the cells for rotated labels such as "d0 h11"
-  const gaps = 4 * (STRATEGIES.length - 1);
-  const cs = Math.max(7, Math.floor(Math.min((w - m.l - m.r - gaps) / n, (h - m.t - m.b - gaps) / n)));
-  m.l += Math.max(0, Math.floor((w - m.l - m.r - n * cs - gaps) / 2));  // centre the matrix in a wide panel
-  const gx = (i) => m.l + i * cs + Math.floor(S[i] ? STRATEGIES.indexOf(S[i].s) * 4 : 0);  // small gap between strategies
-  const pos = new Map(S.map((q, i) => [q.id, i]));
-  const X = (id) => gx(pos.get(id)), Y = (id) => m.t + pos.get(id) * cs + STRATEGIES.indexOf(DATA.schedById.get(id).strategy) * 4;
-  const short = (q) => `d${q.d} h${q.h}`;
-  // labels never taller than a cell, so neighbours never overlap (set as a style: the class's CSS size would win over an attribute)
-  const lf = Math.max(5, Math.min(11, cs - 2));
-  // a strategy name that does not fit its band is shortened to its initial (full name in the cells' tooltips)
-  const fit = (s, ids, per) => (ids.length * cs >= STRAT_SHORT[s].length * per ? STRAT_SHORT[s] : STRAT_SHORT[s][0]);
-  const OFF = "#c4c4ca";  // a label that is not comparable with the other side of the current pair
 
-  // strategy bands along both axes (hue = strategy, as in B's column headers)
-  const groups = STRATEGIES.map((s) => ({ s, ids: S.filter((q) => q.s === s).map((q) => q.id) })).filter((g) => g.ids.length);
-  svg.selectAll("g.cb").data(groups, (g) => g.s).join((en) => { const g = en.append("g").attr("class", "cb"); g.append("rect"); g.append("text"); return g; })
-    .call((g) => g.select("rect").attr("x", (d) => X(d.ids[0])).attr("y", m.t - 46).attr("width", (d) => d.ids.length * cs - 1).attr("height", 3).attr("fill", (d) => STRAT_COLOR[d.s]))
-    .call((g) => g.select("text").attr("x", (d) => X(d.ids[0])).attr("y", m.t - 48).attr("font-size", 10).attr("font-weight", 700).text((d) => fit(d.s, d.ids, 6.2)));
-  svg.selectAll("g.rb").data(groups, (g) => g.s).join((en) => { const g = en.append("g").attr("class", "rb"); g.append("rect"); g.append("text"); return g; })
-    .call((g) => g.select("rect").attr("x", m.l - 66).attr("y", (d) => Y(d.ids[0])).attr("width", 3).attr("height", (d) => d.ids.length * cs - 1).attr("fill", (d) => STRAT_COLOR[d.s]))
-    .call((g) => g.select("text").attr("transform", (d) => `translate(${m.l - 54},${Y(d.ids[0]) + (d.ids.length * cs) / 2}) rotate(-90)`).attr("text-anchor", "middle")
-      .attr("font-size", 9.5).attr("font-weight", 700).text((d) => fit(d.s, d.ids, 6)));
-  // per-schedule labels
-  svg.selectAll("text.colL").data(S, (q) => q.id).join("text").attr("class", "colL axis-title")
-    .attr("transform", (q) => `translate(${X(q.id) + cs / 2 + 3},${m.t - 3}) rotate(-90)`).style("font-size", `${lf}px`)
-    .attr("font-weight", (q) => (q.id === state.cand ? 800 : 400)).attr("fill", (q) => (q.id === state.cand ? "#9a6a00" : comparable(state.ref, q.id) ? null : OFF)).text(short);
-  svg.selectAll("text.rowL").data(S, (q) => q.id).join("text").attr("class", "rowL axis-title")
-    .attr("x", m.l - 4).attr("y", (q) => Y(q.id) + cs / 2 + 3).attr("text-anchor", "end").style("font-size", `${lf}px`)
-    .attr("font-weight", (q) => (q.id === state.ref ? 800 : 400)).attr("fill", (q) => (q.id === state.ref ? COLOR.ref : comparable(q.id, state.cand) ? null : OFF)).text(short);
-  // a row label sets only the baseline, a column label only the candidate
-  svg.selectAll("text.rowL").style("cursor", "pointer").on("click", (ev, q) => update({ ref: q.id }))
-    .call((q) => q.selectAll("title").data((d) => [d]).join("title").text((d) => (comparable(d.id, state.cand) ? `${label(d.id)}: click = use as baseline` : `${label(d.id)}: not compared with the current candidate; click a cell to change both`)));
-  svg.selectAll("text.colL").style("cursor", "pointer").on("click", (ev, q) => update({ cand: q.id }))
-    .call((q) => q.selectAll("title").data((d) => [d]).join("title").text((d) => (comparable(state.ref, d.id) ? `${label(d.id)}: click = use as candidate` : `${label(d.id)}: not compared with the current baseline; click a cell to change both`)));
+  // ---- geometry: two triangles stacked (d4, d2) with the latency grid / d0 triangle to their right
+  const SW = w >= 380 ? Math.max(150, Math.min(240, Math.floor(w * (w < 700 ? 0.32 : 0.36)))) : 0;
+  const LW = 92, top = 34, gapS = 3, gapB = 14, gapG = 12;   // row labels, header, strategy gap, block gap, grid gap
+  const availW = w - SW - LW - 6, availH = h - top - 4;
+  const cs = Math.max(7, Math.min(34, Math.floor(Math.min((availW - 2 * gapS - gapG) / 12, (availH - 4 * gapS - gapB) / 18))));
+  const x0 = LW + 2;
+  const fx = (j) => x0 + j * cs + Math.floor(j / 3) * gapS;            // triangle columns (families)
+  const gx0 = fx(9) + gapG, gx = (j) => gx0 + j * cs;                   // latency grid / d0 triangle columns
+  const by = { d4: top, d2: top + 9 * cs + 2 * gapS + gapB };
+  const fy = (blk, i) => by[blk] + i * cs + Math.floor(i / 3) * gapS;   // rows (families)
+  const pos = (q) => q.block === "lat" ? [gx(q.j), fy("d4", q.i)] : q.block === "d0" ? [gx(q.j), fy("d2", q.i)] : [fx(q.j), fy(q.block, q.i)];
+  const lf = Math.max(6, Math.min(11, cs - 3));
+  const involved = (q) => !hoverId || q.r === hoverId || q.c === hoverId;
+
+  // block labels and row labels (one per family and block; hover = show every cell with that schedule)
+  const blocks = [4, 2].map((d) => ({ d, k: `d${d}` }));
+  svg.selectAll("text.blk").data(blocks, (b) => b.k).join("text").attr("class", "blk")
+    .attr("transform", (b) => `translate(10,${by[b.k] + (9 * cs + 2 * gapS) / 2}) rotate(-90)`).attr("text-anchor", "middle")
+    .attr("font-size", 11).attr("font-weight", 800).attr("fill", (b) => (b.d === state.dfocus ? COLOR.ink : COLOR.muted))
+    .text((b) => `d = ${b.d}${b.d === state.dfocus ? " · my latency" : ""}`);
+  const rowLabs = blocks.flatMap((b) => FAM.map((f, i) => ({ id: sid(f, b.d), f, i, blk: b.k })));
+  svg.selectAll("g.rowL").data(rowLabs, (q) => q.id).join((en) => { const g = en.append("g").attr("class", "rowL"); g.append("text").attr("class", "tx"); return g; })
+    .attr("transform", (q) => `translate(${x0 - 4},${fy(q.blk, q.i) + cs / 2 + 3.5})`).style("cursor", "default")
+    .call((g) => g.select(".tx").attr("text-anchor", "end").style("font-size", `${lf}px`)
+      .attr("font-weight", (q) => (q.id === state.ref || q.id === state.cand ? 800 : 400))
+      .attr("fill", (q) => (q.id === state.cand ? "#9a6a00" : q.id === state.ref ? COLOR.ref : COLOR.muted))
+      .html((q) => `<tspan fill="${STRAT_COLOR[q.f.s]}">${STRAT_GLYPH[q.f.s]}</tspan> ${STRAT_SHORT[q.f.s]} h${q.f.h}`))
+    .on("mouseenter", (ev, q) => { hoverId = q.id; render(); }).on("mouseleave", () => { hoverId = null; render(); });
+  // column names on each triangle's empty diagonal (strategy glyph + h)
+  const diag = blocks.flatMap((b) => FAM.map((f, i) => ({ k: `${b.k}${i}`, f, x: fx(i), y: fy(b.k, i) })))
+    .concat(FAM.filter((f) => f.s === "sync").map((f, i) => ({ k: `d0${i}`, f, x: gx(i), y: fy("d2", i) })));
+  svg.selectAll("text.dg").data(diag, (q) => q.k).join("text").attr("class", "dg").attr("pointer-events", "none")
+    .attr("x", (q) => q.x + (cs - 1) / 2).attr("y", (q) => q.y + (cs - 1) / 2 + 3.5).attr("text-anchor", "middle")
+    .style("font-size", `${Math.max(6, Math.min(10, cs * 0.38))}px`).attr("font-weight", 700)
+    .html((q) => `<tspan fill="${STRAT_COLOR[q.f.s]}">${STRAT_GLYPH[q.f.s]}</tspan><tspan fill="${COLOR.muted}">${q.f.h}</tspan>`);
+  // headers: the latency grid and the d = 0 triangle
+  const heads = [
+    ...LAT.map((L, j) => ({ k: `L${j}`, x: gx(j) + cs / 2, y: top - 4, t: `${L.a}→${L.b}`, rot: false })),
+    { k: "Lt", x: gx0 + 1.5 * cs, y: top - 18, t: "latency cost", rot: false, b: true },
+    { k: "D0", x: gx0 + 1 * cs, y: fy("d2", 0) - 4, t: "d = 0 (sync)", rot: false, b: true },
+    { k: "Tt", x: fx(0), y: top - 18, t: "same latency: row = candidate, column = baseline", rot: false, left: true, b: true },
+  ];
+  svg.selectAll("text.hd").data(heads, (q) => q.k).join("text").attr("class", "hd")
+    .attr("x", (q) => q.x).attr("y", (q) => q.y).attr("text-anchor", (q) => (q.left ? "start" : "middle"))
+    .style("font-size", (q) => (q.b ? "10px" : `${Math.max(5.5, Math.min(9.5, cs * 0.3))}px`)).attr("font-weight", (q) => (q.b ? 700 : 600)).attr("fill", (q) => (q.b ? COLOR.ink : COLOR.muted)).text((q) => q.t)
+    .each(function (q) { if (q.k === "Tt") { const room = gx0 - 8 - fx(0); for (const t of ["same latency: row = candidate, column = baseline", "same latency: row = candidate", "same latency"]) { this.textContent = t; if (this.getComputedTextLength() <= room) break; } } });
 
   // cells
-  const sel = svg.selectAll("rect.pc").data(cells, (q) => `${q.r.id}|${q.c.id}`).join("rect").attr("class", "pc")
-    .attr("x", (q) => X(q.c.id)).attr("y", (q) => Y(q.r.id)).attr("width", cs - 1).attr("height", cs - 1)
-    .attr("fill", (q) => (q.diag ? "#fff" : q.nc ? "url(#nc)" : q.na ? "#fff" : col(q.v)))
-    .attr("stroke-width", (q) => (q.sig ? 1.6 : 1)).attr("stroke", (q) => (q.sig ? COLOR.ink : q.diag || q.na ? "#e3e3e8" : "none")).style("cursor", (q) => (q.diag || q.nc ? "default" : "pointer"));
-  // the value itself, when the cells are big enough to hold it (e.g. with one latency chosen)
+  const ck = (q) => `${q.block}|${q.r}|${q.c}`;
+  const sel = svg.selectAll("rect.pc").data(cells, ck).join("rect").attr("class", "pc")
+    .attr("x", (q) => pos(q)[0]).attr("y", (q) => pos(q)[1]).attr("width", cs - 1).attr("height", cs - 1)
+    .attr("fill", (q) => (q.na ? "#fff" : col(q.v))).attr("opacity", (q) => (involved(q) ? 1 : 0.18))
+    .attr("stroke-width", (q) => (q.sig ? 1.6 : 1)).attr("stroke", (q) => (q.sig ? COLOR.ink : q.na ? "#e3e3e8" : "none")).style("cursor", "pointer");
   const showNum = cs >= 22;
-  svg.selectAll("text.pv").data(showNum ? cells.filter((q) => !q.diag && !q.nc) : [], (q) => `${q.r.id}|${q.c.id}`).join("text").attr("class", "pv")
-    .attr("pointer-events", "none").attr("x", (q) => X(q.c.id) + (cs - 1) / 2).attr("y", (q) => Y(q.r.id) + (cs - 1) / 2 + 3.5)
-    .attr("text-anchor", "middle").attr("font-size", Math.min(11, cs * 0.4)).attr("font-weight", (q) => (q.sig ? 700 : 400))
+  svg.selectAll("text.pv").data(showNum ? cells : [], ck).join("text").attr("class", "pv")
+    .attr("pointer-events", "none").attr("x", (q) => pos(q)[0] + (cs - 1) / 2).attr("y", (q) => pos(q)[1] + (cs - 1) / 2 + 3.5)
+    .attr("text-anchor", "middle").attr("font-size", Math.min(11, cs * 0.4)).attr("font-weight", (q) => (q.sig ? 700 : 400)).attr("opacity", (q) => (involved(q) ? 1 : 0.18))
     .attr("fill", (q) => (q.na ? COLOR.muted : Math.abs(q.v) / M > 0.5 ? "#fff" : COLOR.ink))
     .text((q) => { if (q.na) return "n/a"; const k = Math.round(q.v * (Mt0.pct ? 100 : 1)); return k > 0 ? `+${k}` : k < 0 ? `−${-k}` : "0"; });
   sel.on("mousemove", (ev, q) => {
-    if (q.diag) return;
-    if (q.nc) {
-      showTip(ev, `<b>baseline</b> ${label(q.r.id)}<br><b>candidate</b> ${label(q.c.id)}<br><b>not compared</b>: ${whyNot(q.r.id, q.c.id)}, so a difference could not be attributed to one cause.<br><span class="k">B shows every schedule against the baseline along its own line</span>`);
-      return;
-    }
     const Mt = METRICS[state.metric];
+    const what = q.block === "lat" ? "<span class=\"k\">what more latency costs</span><br>" : q.block === "d0" ? "<span class=\"k\">sync without latency, other h</span><br>" : "<span class=\"k\">same latency, other strategy or h</span><br>";
     if (q.na) {
-      const who = [q.r.id, q.c.id].filter((id) => !defined(id, state.metric)).map(label).join(" and ");
-      showTip(ev, `<b>baseline</b> ${label(q.r.id)}<br><b>candidate</b> ${label(q.c.id)}<br><b>n/a</b> for ${who}: ${NA_JUMP}<br><span class="k">click = compare this pair in all views</span>`);
+      const who = [q.r, q.c].filter((id) => !defined(id, state.metric)).map(label).join(" and ");
+      showTip(ev, `${what}<b>baseline</b> ${label(q.r)}<br><b>candidate</b> ${label(q.c)}<br><b>n/a</b> for ${who}: ${NA_JUMP}<br><span class="k">click = compare this pair in all views</span>`);
       return;
     }
-    const rel = q.f;
-    const better = q.v * sign() > 0;
-    showTip(ev, `<b>baseline</b> ${label(q.r.id)}<br><b>candidate</b> ${label(q.c.id)}<br>
-      ${Mt.label}, all three runs: ${fmtMetric(state.metric, aggregateRuns(q.r.id, state.metric, seeds).v)} → ${fmtMetric(state.metric, aggregateRuns(q.c.id, state.metric, seeds).v)}
+    const rel = q.f, better = q.v * sign() > 0;
+    showTip(ev, `${what}<b>baseline</b> ${label(q.r)}<br><b>candidate</b> ${label(q.c)}<br>
+      ${Mt.label}, all three runs: ${fmtMetric(state.metric, aggregateRuns(q.r, state.metric, seeds).v)} → ${fmtMetric(state.metric, aggregateRuns(q.c, state.metric, seeds).v)}
       (paired ${fmtMetric(state.metric, q.v, true)}${rel ? "" : `, 95 % interval ${fmtMetric(state.metric, q.lo, true)} … ${fmtMetric(state.metric, q.hi, true)}`})<br>
       ${rel ? `${testLine(rel)}<br><span class="k">run 0 alone: ${rel.gain} rescued, ${rel.loss} lost · ${rel.chance}</span><br>` : ""}
       ${!rel ? "costs are described, not tested: only success has a test" : seeds ? "no test on a selection made from the outcomes" : q.sig ? `<b>${better ? "candidate better" : "candidate worse"}, unlikely to be chance</b> (FDR 5 %)` : `<b>not established</b> with ${rel.n} start states × 3 runs (q = ${rel.q.toFixed(2)} after correcting for ${qValues().size} comparisons)`}<br><span class="k">click = compare this pair in all views</span>`);
   }).on("mouseleave", hideTip)
-    .on("click", (ev, q) => { if (!q.diag && !q.nc) { hideTip(); update({ ref: q.r.id, cand: q.c.id }); } });
+    .on("click", (ev, q) => { hideTip(); update({ ref: q.r, cand: q.c }); });
 
   // current pair
   svg.selectAll("rect.cur").data(cur ? [cur] : []).join("rect").attr("class", "cur").attr("pointer-events", "none")
-    .attr("x", (q) => X(q.c.id) - 2.5).attr("y", (q) => Y(q.r.id) - 2.5).attr("width", cs + 4).attr("height", cs + 4)
-    .attr("fill", "none").attr("stroke", COLOR.cand).attr("stroke-width", 2.5).attr("rx", 2);
+    .attr("x", (q) => pos(q)[0] - 2.5).attr("y", (q) => pos(q)[1] - 2.5).attr("width", cs + 4).attr("height", cs + 4)
+    .attr("fill", "none").attr("stroke", COLOR.cand).attr("stroke-width", 2.5).attr("rx", 2).attr("stroke-dasharray", flipped ? "4 2" : null);
 
-  ranking(w - SW + 10, w - 4, m.t - 48, h - 4, SW > 0);
-
-
+  ranking(w - SW + 10, w - 4, top - 22, h - 4, SW > 0);
 }
 
 // Ranking strip: the schedules at one latency (the latency chosen in "my latency", else the pair's),
@@ -220,7 +226,8 @@ function ranking(x0, x1, top, bottom, on) {
   g.selectAll("text.rt").data([0]).join("text").attr("class", "rt").attr("x", x0).attr("y", top + 2).attr("font-size", 10).attr("font-weight", 700)
     .text(`Ranking at d = ${d}${state.dfocus !== null ? " (my latency)" : ""}`);
   g.selectAll("text.rs").data([0]).join("text").attr("class", "rs axis-title").attr("x", x0).attr("y", top + 13).attr("font-size", 9)
-    .text(sel ? `${sel.size} selected · untested` : `${up ? "success" : Mt.btn.toLowerCase()} · ${up ? "best" : "least"} first`);
+    .text(sel ? `${sel.size} selected · untested` : `${up ? "success" : Mt.btn.toLowerCase()} · ${up ? "best" : "least"} first`)
+    .each(function () { if (sel && this.getComputedTextLength() > x1 - x0 - 50) this.textContent = `${sel.size} selected`; });
   const row = g.selectAll("g.rr").data(rows, (r) => r.id).join((en) => {
     const q = en.append("g").attr("class", "rr").style("cursor", "pointer");
     q.append("rect").attr("class", "hit"); q.append("path").attr("class", "sym"); q.append("text").attr("class", "lb");
@@ -252,7 +259,8 @@ function ranking(x0, x1, top, bottom, on) {
     .call(d3.axisBottom(x).tickValues(up ? (ax1 - ax0 >= 90 ? [0, 0.5, 1] : [0, 1]) : x.ticks(ax1 - ax0 >= 90 ? 3 : 2)).tickSize(3).tickFormat((v) => (Mt.pct ? `${Math.round(v * 100)}%` : `${v}`)))
     .call((q) => q.select(".domain").attr("stroke", "#c9c9cf"));
   g.selectAll("text.rn").data([0]).join("text").attr("class", "rn axis-title").attr("x", x0).attr("y", yb + 26).attr("display", yb + 26 <= bottom ? null : "none").attr("font-size", 8.5)
-    .text(x1 - x0 >= 215 ? (up ? "● run 0  ○ re-runs  | mean  ▌ ≈ best" : "● run 0  ○ re-runs  | mean") : (up ? "●run 0 ○re-runs |mean ▌≈best" : "●run 0 ○re-runs |mean"));
+    .text(x1 - x0 >= 215 ? (up ? "● run 0  ○ re-runs  | mean  ▌ ≈ best" : "● run 0  ○ re-runs  | mean") : (up ? "●run 0 ○re-runs |mean ▌≈best" : "●run 0 ○re-runs |mean"))
+    .each(function () { let fs = 8.5; this.style.fontSize = `${fs}px`; while (this.getComputedTextLength() > x1 - x0 && fs > 6) { fs -= 0.5; this.style.fontSize = `${fs}px`; } });
   g.selectAll("text.dh").data(up ? [0] : []).join("text").attr("class", "dh axis-title").attr("x", x1 - 2).attr("y", top + 13)
     .attr("text-anchor", "end").attr("font-size", 9).text("vs. best");
   g.selectAll("text.rn").on("mousemove", (ev) => up && showTip(ev, `<b>▌ ≈ best</b>: not distinguishable from the best schedule at this latency (${label(best)}) by the three-run test of A, after correction (FDR 5 %)`)).on("mouseleave", hideTip);
