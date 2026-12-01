@@ -102,14 +102,14 @@ function render() {
   noteSel.html(away + (state.blocked ? `<span class="moved">${state.blocked}</span> · ` : "") + (flipped ? `<span class="moved">the pair is swapped: its cell shows ${label(state.cand)} − ${label(state.ref)}, the other way round</span> · ` : "") + (seeds
     ? `Cell = ${isSuccess() ? "success" : Mt0.btn.toLowerCase()} difference (all three runs) on the <b>${seeds.size} start states selected in C</b> · <b>no frames</b>: the selection was made from these outcomes, so testing it again would be circular (Esc clears)`
     : `${isSuccess() ? `Cell = candidate's success minus the baseline's on the same ${DATA.seeds.length} start states, all three runs of each`
-      : `Cell = how much less (purple) or more (grey) the candidate pays: <b>${Mt0.label}</b> · no frames: costs are not tested`} · row = candidate, column = baseline · <b>click a cell</b> to compare`));
+      : `Cell = how much less (purple) or more (grey) the candidate pays: <b>${Mt0.label}</b> · no frames: costs are not tested`} · <b>click a cell</b> to compare`));
   const { w, h } = size(root.node());
   svg.attr("width", w).attr("height", h);
 
   // ---- geometry: one row per strategy × h (named once, on the left); side by side the triangle at d,
   // the "vs. no latency" column and the ranking column. A lower triangle never uses its last column (the
   // last schedule is nobody's baseline there), so it has 8 columns.
-  const LW = 92, gapS = 4, gapB = 18, headH = 58;
+  const LW = 108, gapS = 4, gapB = 18, headH = 58;  // row names + the rotated axis name "candidate"
   const RW = Math.max(130, Math.min(200, Math.floor(w * 0.26)));
   const fixedW = LW + 2 * gapS + 2 * gapB + RW + 8;
   const cs = Math.max(10, Math.min(36, Math.floor(Math.min((w - fixedW) / 9, (h - headH - 2 * gapS - 34) / 9))));
@@ -138,15 +138,15 @@ function render() {
   // headers: block titles, strategy bands, column names
   const hd = [
     { k: "t1", x: bx.tri, y: 12, t: `at d = ${D} (${D * 100} ms): which strategy and h?`, w: 8 * cs + 2 * gapS + gapB - 6 },
-    { k: "t2", x: bx.tri, y: 26, t: "row = candidate, column = baseline", w: 8 * cs + 2 * gapS + gapB - 6, muted: true },
+    { k: "t2", x: bx.tri, y: 26, t: "baseline (column)", w: 8 * cs + 2 * gapS + gapB - 6, axis: true },
     { k: "v1", x: bx.vs0 + cs / 2, y: 12, t: "vs. no latency", w: cs + 2 * gapB - 4, mid: true },
     { k: "v2", x: bx.vs0 + cs / 2, y: 26, t: "base: sync d0", w: cs + 2 * gapB - 4, mid: true, muted: true },
   ];
   svg.selectAll("text.hd").data(hd, (q) => q.k).join("text").attr("class", "hd").attr("x", (q) => q.x).attr("y", (q) => q.y)
     .attr("text-anchor", (q) => (q.mid ? "middle" : "start")).style("font-size", "10px").attr("font-weight", (q) => (q.muted ? 600 : 800))
-    .attr("fill", (q) => (q.muted ? COLOR.muted : COLOR.ink)).text((q) => q.t)
+    .attr("fill", (q) => (q.axis ? COLOR.ref : q.muted ? COLOR.muted : COLOR.ink)).text((q) => q.t)
     .each(function (q) {
-      const alts = { t1: [q.t, `at d = ${D}: which strategy, h?`, `at d = ${D}`], t2: [q.t, "row = cand., col. = base", ""], v1: ["vs. no latency", "vs. d0"], v2: ["base: sync d0", "sync d0", ""] }[q.k];
+      const alts = { t1: [q.t, `at d = ${D}: which strategy, h?`, `at d = ${D}`], t2: [q.t, "baseline", ""], v1: ["vs. no latency", "vs. d0"], v2: ["base: sync d0", "sync d0", ""] }[q.k];
       for (const t of alts) { this.textContent = t; if (this.getComputedTextLength() <= q.w) break; }
     });
   const bands = STRATEGIES.map((st, gi) => ({ k: st, s: st, x: colX("tri", gi * 3), w: Math.min(3, 8 - gi * 3) * cs - 1 }));
@@ -158,6 +158,10 @@ function render() {
   svg.selectAll("text.ch").data(colH, (q) => q.k).join("text").attr("class", "ch").attr("x", (q) => q.x).attr("y", top - 5).attr("text-anchor", "middle")
     .style("font-size", `${Math.max(7, Math.min(10, cs * 0.4))}px`).attr("fill", COLOR.muted).text((q) => q.t);
   svg.selectAll("text.blk, text.dg").remove();
+  // the row axis: every row of the triangle and of "vs. d0" is the candidate
+  svg.selectAll("text.rowax").data([0]).join("text").attr("class", "rowax")
+    .attr("transform", `translate(${off + 10},${(top + matBottom) / 2}) rotate(-90)`).attr("text-anchor", "middle")
+    .style("font-size", "10px").attr("font-weight", 800).attr("fill", "#9a6a00").text("candidate (row)");
   // cells
   const ck = (q) => `${q.block}|${q.r}|${q.c}`;
   const sel = svg.selectAll("rect.pc").data(cells, ck).join("rect").attr("class", "pc")
