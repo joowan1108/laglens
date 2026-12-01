@@ -138,9 +138,6 @@
 </div>
 <p><b>Outcome.</b> Mara avoids <i>h</i> = 4; at <i>h</i> ≥ 8 in PushT only less latency would help, and for moving targets she uses naive async. Arjun learns that in a moving world even 200 ms costs sync ({{C_W2_4}}), so async matters more than the budget.</p>
 
-<h2>Limitations</h2>
-<p class="small">Two simulated tasks with constant latency (no jitter); 30 start states cannot establish small differences. Sync and async execute different parts of a chunk, so PushT's <i>h</i> = 4 gap is not waiting alone; at <i>d</i>4 <i>h</i>11 the jump is undefined (n/a).</p>
-
 <h2>AI Usage Disclosure</h2>
 <p class="small">Built with <b>Claude Code (Anthropic, Claude Opus 5.5)</b>, directed and reviewed by the student. <b>Written by AI:</b> the literature survey, all data-generation and preprocessing scripts (incl. the Catch task and its policy), the interface code in <code>src/</code>, the tests, the slides, sketches and personas, and this report's text, figures and screenshots; separate AI agents reviewed the work. <b>By the student:</b> the topic choice, design requests and decisions (redesigns, the second task, re-runs, testing all runs, longer horizons), deployment approval and review. A dated log is in <code>docs/ai_disclosure.md</code>.</p>
 
