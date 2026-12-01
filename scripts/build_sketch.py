@@ -186,7 +186,7 @@ txt(X(2) - 10, py0 + 52, "candidate", 11, "#9a6a00", "end")
 badge(X(2) - 26, py0 + 100, 3)
 txt(bx + 12, by + 268, "y = success (mean of 3 runs)", 11.5, "#555")
 txt(bx + 12, by + 284, "only the pair's series · ○ = runs", 11.5, "#555")
-txt(bx + 12, by + 300, "band = 95 % interval of the gap", 11.5, "#555")
+txt(bx + 12, by + 300, "band = plausible range of the gap", 11.5, "#555")
 note(bx + 12, by + 324, "③ click = candidate", size=11.5)
 
 # ---- D workspace replay (one map, both runs)

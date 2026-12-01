@@ -18,9 +18,9 @@ const COSTS = {
   idle: { k: "idle_frac", btn: "Idle", pct: true, who: "what sync pays", name: "share of steps the robot stands idle",
     axis: "share of the episode the robot stands idle, waiting for a plan →" },
   stale: { k: "think_motion_mean", btn: "Outdated plan", who: "what async pays", name: "px the robot moved while a plan was computed (mean per plan)",
-    axis: "how far the robot moved while a plan was computed (px, mean per plan, log scale) →" },
+    axis: "how far the robot moved while a plan was computed (px, mean per plan; log scale above 1 px) →" },
   jump: { k: "jump_mean", btn: "Jump", who: "what naive async pays", name: "jump at a chunk switch (px, mean per switch)",
-    axis: "jump at a chunk switch (px, mean per switch, log scale) →" },
+    axis: "jump at a chunk switch (px, mean per switch; log scale above 1 px) →" },
 };
 // the cost that separates the two schedules of the pair: sync with latency pays by waiting, the others by jumps
 // Sync's idle share is fixed by the schedule (≈ d/(d+h)), the same in every start state, so against an
@@ -118,8 +118,9 @@ function render() {
   const fr = rerunFlipText(state.ref), fc = rerunFlipText(state.cand), f1 = (v) => v;
   // the bands are run 0 (the run replayed in D and E); the test in A uses all three runs
   const T = nRe ? flips(state.ref, state.cand, null) : null;
+  const selNote = state.brushed ? ` · <b>${state.brushed.size} start states selected</b> (the counts are over all ${DATA.seeds.length}; the others are dimmed; Esc clears)` : "";
   d3.select("#seedNote").html(`run 0: <b>${cnt.get("gain") || 0} rescued</b>, <b>${cnt.get("loss") || 0} lost</b> of ${DATA.seeds.length} start states
-    ${nRe ? `· <b>${solid} of these ${flipsN.length} flips</b> come back in all ${nRe + 1} runs of both schedules; <b>≈</b> marks the others · a plain re-run alone flips ${f1(fr)} (baseline) and ${f1(fc)} (candidate) · <b>all ${T.nr} runs: ${T.better} better, ${T.worse} worse</b>${T.comparable ? (T.sig ? " (framed in A)" : " (not established)") : ""}` : ""}`);
+    ${nRe ? `· <b>${solid} of these ${flipsN.length} flips</b> come back in all ${nRe + 1} runs of both schedules; <b>≈</b> marks the others · a plain re-run alone flips ${f1(fr)} (baseline) and ${f1(fc)} (candidate) · <b>all ${T.nr} runs: ${T.better} better, ${T.worse} worse</b>${T.comparable ? (T.sig ? " (framed in A)" : " (not established)") : ""}` : ""}${selNote}`);
   const ck = costKey(), C = COSTS[ck], k = C.k;
   ctrSel.select(".ctext").html(`row = start state · <span class="sw okb"></span><span class="sw okc"></span> success under baseline / candidate, empty = failure${nRe ? " · narrow = run again (click any cell to replay that run)" : ""} · right: what each run paid`);
   ctrSel.select(".cseg").attr("title", BY_METRIC[state.metric] ? "follows the question in the header" : `with Success in the header, C shows a cost: by default ${COSTS[autoCost()].btn.toLowerCase()}, ${WHY[autoCost()]}`)

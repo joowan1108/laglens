@@ -43,6 +43,7 @@ PASS  the question in the header (Jump) changes A, B and C together
 PASS  costs are described, not tested: no frames in A
 PASS  undefined jump (async d4 h11) reads n/a in A's cell and ranking, B's note and C, with no 0 drawn
 PASS  an undefined baseline jump: B says n/a instead of drawing against a zero line
+PASS  B's n/a message does not stay behind once the baseline has a value again
 PASS  back to success: frames return
 PASS  C re-run cells: two narrow cells per schedule and start state
 PASS  C shows two outcome cells (baseline, candidate) per start state

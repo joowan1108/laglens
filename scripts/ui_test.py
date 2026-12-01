@@ -206,6 +206,8 @@ with sync_playwright() as p:
        and pg.evaluate("[...document.querySelectorAll('#pairs g.rank text.na')].length") == 2)
     pg.evaluate("window.LagLens.update({ref:'naive_d4_h11', cand:'inpaint_d4_h11'})"); pg.wait_for_timeout(400)
     ok("an undefined baseline jump: B says n/a instead of drawing against a zero line", "n/a for the baseline" in pg.inner_text("#responseNote"))
+    pg.evaluate("window.LagLens.update({ref:'sync_d4_h8', cand:'naive_d4_h8', metric:'success_rate'})"); pg.wait_for_timeout(250)
+    ok("B's n/a message does not stay behind once the baseline has a value again", pg.locator("#response text.nabase").count() == 0)
     pg.evaluate(f"window.LagLens.update({{ref:'{ref0}', cand:'{cand0}'}})"); pg.wait_for_timeout(300)
     pg.click("#metricSeg button:has-text('Success')"); pg.wait_for_timeout(300)
     ok("back to success: frames return", pg.evaluate(FRAMES) == NFR)

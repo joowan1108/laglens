@@ -88,10 +88,11 @@ function render() {
     noteSel.html(`<b>n/a</b> for the baseline: ${NA_JUMP} · choose another baseline in A, or another question in the header`);
     const { w, h } = measure();
     svg.selectAll("*").remove();
-    svg.append("text").attr("x", w / 2).attr("y", h / 2).attr("text-anchor", "middle").attr("font-size", 11).attr("fill", COLOR.muted)
+    svg.append("text").attr("class", "nabase").attr("x", w / 2).attr("y", h / 2).attr("text-anchor", "middle").attr("font-size", 11).attr("fill", COLOR.muted)
       .text(`${METRICS[state.metric].btn}: n/a for the baseline ${label(state.ref)}`);
     return;
   }
+  svg.selectAll("text.nabase").remove();  // the n/a message of an earlier state never stays behind
   legend();
   const pk = new Set([state.ref, state.cand].map((id) => DATA.schedById.get(id)).map((q) => `${q.strategy}${q.horizon}`));
   const naIds = DATA.schedules.filter((q) => !q.replicate && pk.has(`${q.strategy}${q.horizon}`) && !defined(q.schedule, state.metric)).map((q) => q.schedule);
@@ -150,7 +151,11 @@ function render() {
   const sched = (id) => DATA.schedById.get(id);
   const pairKeys = new Set([state.ref, state.cand].map((id) => sched(id)).filter((q) => q && !q.replicate).map((q) => `${q.strategy}${q.horizon}`));
   const op = () => 1;
-  const lx = (p) => x(p.d) + DODGE[key(p)];
+  // only the pair's (one or two) series are drawn, so they sit right on their latency tick, nudged
+  // apart only when there are two
+  const drawnK = [...pairKeys].sort((a, b) => DODGE[a] - DODGE[b]);
+  const offK = new Map(drawnK.map((k, i) => [k, drawnK.length > 1 ? (i ? 6 : -6) : 0]));
+  const lx = (p) => x(p.d) + (offK.get(key(p)) ?? 0);
   const px = lx;
 
   const lines = [];

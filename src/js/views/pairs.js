@@ -90,7 +90,7 @@ function render() {
     const f = isSuccess() ? flips(q.r, q.c, seeds) : null;  // only the outcome is tested; costs are described
     return { ...q, v: a.v, lo: a.lo, hi: a.hi, n: a.n, f, sig: !!f && f.sig, na: a.v === null };
   });
-  const lim = Mt0.pct ? "60" : `${Math.round(M)} px or more`;
+  const lim = Mt0.pct ? "60" : `${Math.round(M)} px`;  // short, so the legend stays on one line and the matrix keeps its size
   d3.select("#pairControls .lo").text(isSuccess() ? `worse −${lim}` : `pays more +${lim}`);
   d3.select("#pairControls .hi").text(isSuccess() ? `+${lim} better` : `−${lim} pays less`);
   const col = (v) => {
@@ -173,8 +173,8 @@ function render() {
   const ck = (q) => `${q.block}|${q.r}|${q.c}`;
   const sel = svg.selectAll("rect.pc").data(cells, ck).join("rect").attr("class", "pc")
     .attr("x", (q) => pos(q)[0]).attr("y", (q) => pos(q)[1]).attr("width", cs - 1).attr("height", cs - 1)
-    .attr("fill", (q) => (q.na ? "#fff" : col(q.v))).attr("opacity", (q) => (involved(q) ? 1 : 0.18))
-    .attr("stroke-width", (q) => (q.sig ? 1.6 : 1)).attr("stroke", (q) => (q.sig ? COLOR.ink : q.na ? "#e3e3e8" : "none")).style("cursor", "pointer");
+    .attr("fill", (q) => (q.na ? "#f1f1f4" : col(q.v))).attr("opacity", (q) => (involved(q) ? 1 : 0.18))
+    .attr("stroke-width", (q) => (q.sig ? 1.6 : 1)).attr("stroke", (q) => (q.sig ? COLOR.ink : "none")).style("cursor", "pointer");
   const showNum = cs >= 22;
   svg.selectAll("text.pv").data(showNum ? cells : [], ck).join("text").attr("class", "pv")
     .attr("pointer-events", "none").attr("x", (q) => pos(q)[0] + (cs - 1) / 2).attr("y", (q) => pos(q)[1] + (cs - 1) / 2 + 3.5)
@@ -202,7 +202,9 @@ function render() {
       ${!rel ? "costs are described, not tested: only success has a test" : seeds ? "no test on a selection made from the outcomes" : `${q.sig ? (better ? "candidate better: " : "candidate worse: ") : ""}${chanceWords(rel)}`}<br>
       ${rel ? `${testLine(rel)}<br><span class="k">run 0 alone: ${rel.gain} rescued, ${rel.loss} lost · ${rel.chance}</span><br>` : ""}<span class="k">click = compare this pair in all views</span>`);
   }).on("mouseleave", hideTip)
-    .on("click", (ev, q) => { hideTip(); update({ ref: q.r, cand: q.c }); });
+    .on("click", (ev, q) => { hideTip(); update({ ref: q.r, cand: q.c }); })
+    .attr("tabindex", 0).attr("role", "button").attr("aria-label", (q) => `baseline ${label(q.r)}, candidate ${label(q.c)}`)
+    .on("keydown", (ev, q) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); update({ ref: q.r, cand: q.c }); } });
 
   // current pair
   svg.selectAll("rect.cur").data(cur ? [cur] : []).join("rect").attr("class", "cur").attr("pointer-events", "none")

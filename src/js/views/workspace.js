@@ -106,7 +106,10 @@ function status(e, t, strat) {
   const end = e.success ? t >= e.n : t >= e.n - 1;
   if (end) return { k: "done", lines: [e.success ? (DATA.task === "catch" ? "finished: ball touched" : "finished: block in goal")
     : (DATA.task === "catch" ? "8 s deadline passed" : "time out (300 steps)")] };
-  if (e.chunk[t] < 0) return { k: "wait", lines: ["idle: waiting for the plan", "(no new action; the robot settles)"] };
+  if (e.chunk[t] < 0) {
+    const started = e.chunk.slice(0, Math.min(t, e.n)).some((c) => c >= 0);
+    return { k: "wait", lines: started ? ["idle: waiting for the plan", "(no new action; the robot settles)"] : ["waiting for the first plan", "(every strategy waits at the start)"] };
+  }
   // how outdated the plan is: the robot's motion since the picture the current plan was made from
   // how outdated the plan was when it arrived: the robot's motion while it was computed (C's "Outdated
   // plan" cost). Sync gets no new action while it waits, but the robot still settles onto its last target.
@@ -155,7 +158,12 @@ function render() {
     return g;
   }).attr("transform", "translate(2,3)");
   b.select("#boardClip rect").attr("width", side).attr("height", side);  // plans that leave the table are cut at its edge
-  b.select(".bg").attr("width", side).attr("height", side).attr("fill", "#fafafb").attr("stroke", "#d0d0d6").attr("rx", 4);
+  b.select(".bg").attr("width", side).attr("height", side).attr("fill", "#fafafb").attr("stroke", "#d0d0d6").attr("rx", 4)
+    // hovering the board reads out both runs at t (the dots of a plan have their own tooltips)
+    .on("mousemove", (ev) => {
+      const one = (e) => { return ball ? `distance to ball ${Math.round(e.dist[Math.min(state.t, e.n)])} px` : `coverage ${Math.round((e.cov[Math.min(state.t, e.n)] ?? 0) * 100)} %`; };
+      showTip(ev, `<b>t = ${state.t}</b> · start state ${state.seed}, run ${state.run}<br><span class="k">baseline</span> ${one(eps.ref)} · <span class="k">candidate</span> ${one(eps.cand)}<br><span class="k">● = pusher, ${ball ? "◯ = ball" : "T = block, dashed T = goal"}; solid = executed plan, dashed = planned rest, dotted = where things were in the plan's picture · hover a plan's dots for each action</span>`);
+    }).on("mouseleave", hideTip);
   b.select(".goal").selectAll("path.gl").data(ball ? [] : [0]).join("path").attr("class", "gl").attr("d", tee(...GOAL))
     .attr("fill", "#e9e9ee").attr("stroke", COLOR.goal).attr("stroke-dasharray", "4 3").attr("stroke-width", 1.2);
 
