@@ -40,7 +40,7 @@ with sync_playwright() as p:
     # the whole interface at 1920 × 1080; panels for the report at 1440 × 900, where text is larger
     # relative to the panel, so the figures stay readable at print size
     full = b.new_page(viewport={"width": 1920, "height": 1080}, device_scale_factor=2)
-    part = b.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=2.5)
+    part = b.new_page(viewport={"width": 1680, "height": 1000}, device_scale_factor=2.5)
     errs = []
     for pg in (full, part):
         pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -50,7 +50,7 @@ with sync_playwright() as p:
         # page; image.png (the submission image) stays at 1920 px
         pg = part if name == "fig_overview.png" else full if sels is None or "#pA" in sels else part
         # C alone gets a taller window, so its 30 rows are tall enough to read in print
-        part.set_viewport_size({"width": 1440, "height": 1080 if sels == ["#pC"] else 900})
+        part.set_viewport_size({"width": 1680, "height": 1150 if sels == ["#pC"] else 1000})
         pg.goto(f"http://127.0.0.1:{port}/index.html?noguide&{q}")
         pg.wait_for_function("window.LagLens && document.querySelectorAll('#timeline svg .bars rect').length > 5", timeout=30000)
         pg.wait_for_timeout(900)

@@ -64,7 +64,12 @@ function render() {
     : d3.scaleLinear().domain([0, 1]).range([covBot, covTop]);
   const thr = ball ? 40 : 0.95;  // Catch: touching = centre distance <= pusher 15 px + ball 25 px
   for (const e of [eps.ref, eps.cand]) if (!e.mot) e.mot = motion(e);
-  const gmax = Math.max(30, d3.max([eps.ref, eps.cand], (e) => d3.max(e.seams, (s) => s.gap) || 0));
+  // the jump track's top: a few huge jumps (Catch: a plan pointing off the table) would flatten every
+  // other bar, so the scale stops at twice the 95th percentile and taller bars are cut with a ▲
+  const gaps = [eps.ref, eps.cand].flatMap((e) => e.seams.map((s) => s.gap)).sort(d3.ascending);
+  const gtrue = Math.max(30, d3.max(gaps) || 0);
+  const gmax = Math.min(gtrue, Math.max(30, 2 * (d3.quantile(gaps, 0.95) || 0)));
+  const capped = gtrue > gmax;
   const ys = d3.scaleLinear().domain([0, gmax]).range([0, motH - 2]);
 
   // brush below the marks so bars stay hoverable
@@ -75,6 +80,14 @@ function render() {
   const want = state.win ? state.win.map(x) : null;
   if (JSON.stringify(cur) !== JSON.stringify(want)) bg.call(brush.move, want);
 
+  const forward = (ev) => {  // a press on a lane mark is handed to the brush, so a drag there selects a window too
+    if (ev.button !== 0) return;
+    const ov = svg.select("g.brush .overlay").node(); if (!ov) return;
+    const r = ov.getBoundingClientRect();
+    ev.preventDefault();
+    ov.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, view: window, button: 0, buttons: 1,
+      clientX: Math.max(r.left + 1, Math.min(r.right - 1, ev.clientX)), clientY: Math.max(r.top + 1, Math.min(r.bottom - 1, ev.clientY)), screenX: ev.screenX, screenY: ev.screenY }));
+  };
   const lg = svg.selectAll("g.lane").data(lanes, (d) => d.which).join((en) => {
     const g = en.append("g").attr("class", "lane");
     g.append("text").attr("class", "ln");
@@ -89,6 +102,7 @@ function render() {
     g.append("g").attr("class", "seams");
     return g;
   }).attr("transform", (d) => `translate(0,${d.y})`);
+  lg.on("mousedown.fwd", forward);
 
   lg.each(function (L) {
     const g = d3.select(this), e = L.e;
@@ -99,7 +113,8 @@ function render() {
     g.select(".tk0").attr("x", m.l - 5).attr("y", Math.max(motH - 2, 32)).attr("text-anchor", "end").attr("font-size", 9).text("jumps");
     // scale of the jump track, written at its top left, outside the plot (the time cursor never covers it)
     g.selectAll("text.sk").data([0]).join("text").attr("class", "sk axis-title").attr("x", m.l - 5).attr("y", Math.max(motH - 13, 21)).attr("text-anchor", "end")
-      .attr("font-size", 8.5).attr("fill", COLOR.seam).text(`top = ${gmax.toFixed(0)} px`);
+      .attr("font-size", 8.5).attr("fill", COLOR.seam).text(capped ? `top = ${gmax.toFixed(0)} px ▲` : `top = ${gmax.toFixed(0)} px`)
+      .call((q) => q.selectAll("title").data(capped ? [0] : []).join("title").text(`bars above ${gmax.toFixed(0)} px are cut at the top and marked ▲ (largest: ${gtrue.toFixed(0)} px)`));
     // ordinary motion: commanded displacement per step, on the jump scale (clipped at the top)
     const area = d3.area().x((v, t) => x(t + 0.5)).y0(motH).y1((v) => motH - Math.min(ys(v), motH - 2)).curve(d3.curveStepAfter);
     g.select(".mot").attr("d", area(e.mot)).attr("fill", "#dcdce2").attr("pointer-events", "none");
@@ -144,10 +159,13 @@ function render() {
     const bw = Math.max(1.6, x(1) - x(0) - 0.4);
     g.select(".seams").selectAll("rect.sp").data(e.seams.filter((s) => s.gap >= 1), (s) => s.t).join("rect").attr("class", "sp")
       .attr("x", (s) => x(s.t) + (x(1) - x(0) - bw) / 2).attr("width", bw)
-      .attr("y", (s) => motH - ys(s.gap)).attr("height", (s) => Math.max(1, ys(s.gap)))
+      .attr("y", (s) => motH - ys(Math.min(s.gap, gmax))).attr("height", (s) => Math.max(1, ys(Math.min(s.gap, gmax))))
       .attr("fill", COLOR.seam).style("cursor", "pointer")
-      .on("mousemove", (ev, s) => showTip(ev, `<b>jump at a chunk switch</b> (boundary discontinuity) at t=${s.t}: the new chunk's first action is <b>${s.gap.toFixed(1)} px</b> away from what the old chunk planned next<br><span class="k">normal motion in this run:</span> ≈ ${normal.toFixed(1)} px per step`))
+      .on("mousemove", (ev, s) => showTip(ev, `<b>jump at a chunk switch</b> at t=${s.t}: the new chunk's first action is <b>${s.gap.toFixed(1)} px</b> away from what the old chunk planned next<br><span class="k">normal motion in this run:</span> ≈ ${normal.toFixed(1)} px per step`))
       .on("mouseleave", hideTip).on("click", (ev, s) => update({ t: s.t }));
+    g.select(".seams").selectAll("path.cap").data(e.seams.filter((s) => s.gap > gmax), (s) => s.t).join("path").attr("class", "cap")
+      .attr("transform", (s) => `translate(${x(s.t) + (x(1) - x(0)) / 2},${motH - ys(gmax) - 4})`).attr("d", d3.symbol(d3.symbolTriangle, 22)())
+      .attr("fill", COLOR.seam).attr("pointer-events", "none");
     // no switch left the old chunk a planned next action (e.g. async d4 h11): say so instead of an empty track
     g.selectAll("text.nojump").data(e.seams.length ? [] : [0]).join("text").attr("class", "nojump axis-title")
       .attr("x", m.l + 4).attr("y", Math.max(motH - 4, 12)).attr("font-size", 9)

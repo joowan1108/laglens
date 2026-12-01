@@ -285,11 +285,11 @@ function render() {
 }
 
 function tipHtml(p) {
-  let html = `<b>${label(p.id)}</b><br><span class="k">${METRICS[state.metric].label}:</span> ${fmtMetric(state.metric, p.abs)}${isS() ? ` of ${p.n} start states` : ` (mean over ${p.n} start states)`}`;
-  if (p.id === state.ref) html += `<br><b>this is the baseline</b> (the zero line)`;
+  let html = `<b>${label(p.id)}</b><br><span class="k">${METRICS[state.metric].label}:</span> ${fmtMetric(state.metric, p.abs)} <span class="k">(mean of three runs on the same ${p.n} start states)</span>`;
+  if (p.id === state.ref) html += `<br><b>this is the baseline</b> (the black line)`;
   else {
     html += `<br><span class="k">vs baseline:</span> <b>${pts100(p.v)} ${METRICS[state.metric].pct ? "points" : "px"}</b> <span class="k">on the same start states</span>`;
-    if (p.f && !p.f.comparable) html += `<br>${testLine(p.f)} · <b>not tested</b>: ${whyNot(state.ref, p.id)} (read it along its own line; it cannot be chosen as candidate)`;
+    if (p.f && !p.f.comparable) html += `<br>${testLine(p.f)} · <b>not tested against this baseline</b>: ${whyNot(state.ref, p.id)}; clicking it makes it the candidate and moves the baseline to its latency`;
     else if (p.f) html += `<br>${state.brushed ? "<b>no test</b> on a selection made from the outcomes" : chanceWords(p.f)}<br>${testLine(p.f)}`;
   }
   if (p.reAbs.length) html += `<br><span class="k">its three runs:</span> ${p.reAbs.map((v) => fmtMetric(state.metric, v)).join(", ")} <span class="k">(hollow marks)</span>`;

@@ -87,8 +87,8 @@ with sync_playwright() as p:
     ok("guide closes", not pg.is_visible("#guide") and pg.locator(".tour-focus").count() == 0)
     ok("the header names the compared pair with role and strategy", "baseline" in pg.inner_text("#pairChip") and "candidate" in pg.inner_text("#pairChip"))
     # A pair overview and B latency response are both on screen, side by side
-    ok("A pair overview and B latency response are shown together", pg.is_visible("#pairs") and pg.is_visible("#response")
-       and pg.locator("#pA").bounding_box()["x"] < pg.locator("#pB").bounding_box()["x"])
+    ok("A pair overview and B latency response are shown together (side by side, or stacked on laptop widths)", pg.is_visible("#pairs") and pg.is_visible("#response")
+       and (pg.locator("#pA").bounding_box()["x"] < pg.locator("#pB").bounding_box()["x"] or pg.locator("#pA").bounding_box()["y"] < pg.locator("#pB").bounding_box()["y"]))
     npc = pg.locator("#pairs rect.pc").count()
     uniq = pg.evaluate("new Set([...document.querySelectorAll('#pairs rect.pc')].map(r=>{const q=d3.select(r).datum(); return [q.r,q.c].sort().join('|')})).size")
     selfp = pg.evaluate("[...document.querySelectorAll('#pairs rect.pc')].filter(r=>{const q=d3.select(r).datum(); return q.r===q.c}).length")
@@ -183,7 +183,12 @@ with sync_playwright() as p:
     pg.evaluate("window.LagLens.update({ref:'sync_d4_h8', cand:'naive_d4_h8'})"); pg.wait_for_timeout(200)
 
     # C: the chosen pair only; cell click opens a start state; dumbbells = largest jump; brush -> A, B
-    ok("C shows a cost that varies per start state when the question is success (sync vs. async: outdated plan, not sync's fixed idle share)", "moved while a plan was computed" in pg.inner_text("#seedtable") and "what async pays" in pg.inner_text("#seedtable"))
+    pg.click("#seedControls .cseg button:has-text('Jump')"); pg.wait_for_timeout(250)
+    ok("C names the cost it shows as a control, and with Success in the header it can be switched (here: Jump)", S("ccost") == "jump" and "mean per switch" in pg.inner_text("#seedtable")
+       and pg.locator("#seedControls .cseg button.on").inner_text() == "Jump")
+    ok("C shows the cost by outcome with an effect size (T4)", "paid more in" in pg.inner_text("#seedtable"))
+    pg.click("#seedControls .cseg button:has-text('Outdated plan')"); pg.wait_for_timeout(250)
+    ok("C shows a cost that varies per start state when the question is success (sync vs. async: outdated plan, not sync's fixed idle share)", "moved while a plan was computed" in pg.inner_text("#seedtable") and pg.locator("#seedControls .cseg button.on").inner_text() == "Outdated plan")
     v0 = pg.evaluate("d3.select(document.querySelector('#pairs rect.cur')).datum().v")
     pg.click("#metricSeg button:has-text('Jump')"); pg.wait_for_timeout(300)
     ok("the question in the header (Jump) changes A, B and C together", S("metric") == "jump_mean" and "mean per switch" in pg.inner_text("#seedtable")
@@ -260,6 +265,10 @@ with sync_playwright() as p:
     pg.mouse.move(box["x"] + box["width"] * 0.35, y); pg.mouse.down()
     pg.mouse.move(box["x"] + box["width"] * 0.55, y, steps=6); pg.mouse.up()
     ok("E brush sets window", S("win") is not None)
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    lb = pg.locator("#timeline .bars rect").nth(5).bounding_box(); ly = lb["y"] + lb["height"] / 2
+    pg.mouse.move(lb["x"] + 2, ly); pg.mouse.down(); pg.mouse.move(lb["x"] + box["width"] * 0.2, ly, steps=6); pg.mouse.up(); pg.wait_for_timeout(200)
+    ok("a drag that starts on E's think/act lanes selects a time window too", S("win") is not None)
     ok("D draws brushed window path", pg.evaluate("document.querySelector('#workspace .pathWin').getAttribute('d')") is not None)
     pg.keyboard.press("Escape"); ok("Esc clears window", S("win") is None)
 

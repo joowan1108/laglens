@@ -186,7 +186,7 @@ function render() {
     showTip(ev, `${what}<b>baseline</b> ${label(q.r)}<br><b>candidate</b> ${label(q.c)}<br>
       ${Mt.label}, all three runs: ${fmtMetric(state.metric, aggregateRuns(q.r, state.metric, seeds).v)} → ${fmtMetric(state.metric, aggregateRuns(q.c, state.metric, seeds).v)}
       (${fmtMetric(state.metric, q.v, true)}${(() => { const iv = rel && !seeds ? adjustedInterval(q.r, q.c, null) : null;
-        return iv ? `; plausible range ${Math.round(iv.lo)} … ${Math.round(iv.hi)} points` : rel ? "" : `; 95 % range ${fmtMetric(state.metric, q.lo, true)} … ${fmtMetric(state.metric, q.hi, true)}`; })()})<br>
+        return iv ? `; plausible range ${sgnInt(iv.lo)} … ${sgnInt(iv.hi)} points` : rel ? "" : `; 95 % range ${fmtMetric(state.metric, q.lo, true)} … ${fmtMetric(state.metric, q.hi, true)}`; })()})<br>
       ${!rel ? "costs are described, not tested: only success has a test" : seeds ? "no test on a selection made from the outcomes" : `${q.sig ? (better ? "candidate better: " : "candidate worse: ") : ""}${chanceWords(rel)}`}<br>
       ${rel ? `${testLine(rel)}<br><span class="k">run 0 alone: ${rel.gain} rescued, ${rel.loss} lost · ${rel.chance}</span><br>` : ""}<span class="k">click = compare this pair in all views</span>`);
   }).on("mouseleave", hideTip)
@@ -250,7 +250,7 @@ function ranking(x0, x1, fy, cs, bottom, d) {
   row.select(".mn").attr("display", (r) => (has(r) ? null : "none")).attr("x1", (r) => x(r.mean ?? 0)).attr("x2", (r) => x(r.mean ?? 0)).attr("y1", -5).attr("y2", 5).attr("stroke", COLOR.ink).attr("stroke-width", 1.4);
   row.select(".r0").attr("display", (r) => (has(r) ? null : "none")).attr("transform", (r) => `translate(${x(r.runs[0] ?? 0)},0)`).attr("d", (r) => d3.symbol(STRAT_SYMBOL[r.s], 30)()).attr("fill", (r) => STRAT_COLOR[r.s]).attr("stroke", "#fff").attr("stroke-width", 0.8);
   row.on("click", (ev, r) => { hideTip(); update({ cand: r.id }); })
-    .on("mousemove", (ev, r) => showTip(ev, !has(r) ? `<b>${label(r.id)}</b><br><b>n/a</b>: ${NA_JUMP}` : `<b>${label(r.id)}</b><br><span class="k">${Mt.label}, ${sel ? `the ${sel.size} start states selected in C` : `all ${DATA.seeds.length} start states`}:</span><br>run 0 ${fmtMetric(state.metric, r.runs[0])}${r.runs.length > 1 ? ` · re-runs ${r.runs.slice(1).map((v) => fmtMetric(state.metric, v)).join(", ")} · mean ${fmtMetric(state.metric, r.mean)}` : ""}<br>${up && best && r.id !== best ? `<br>${(() => { const q = dBest(r), iv = sel ? null : adjustedInterval(best, r.id, null); return `${Math.round(q.v * 100)} points vs. the best${iv ? ` (plausible range ${Math.round(iv.lo)} … ${Math.round(iv.hi)})` : ""}`; })()}<br>${sel ? `not tested on a selection made from the outcomes (best here: ${label(best)})` : `${tie(r) ? "<b>not distinguishable from the best</b>: the gap could be chance once all the pairs compared are counted" : "<b>worse than the best</b>, unlikely to be chance"} (best: ${label(best)})`}` : up && r.id === best ? "<br>best at this latency" : ""}<br><span class="k">${comparable(state.ref, r.id) ? "click = use as candidate" : "not compared with the current baseline: click a cell in A to change both"}</span>`))
+    .on("mousemove", (ev, r) => showTip(ev, !has(r) ? `<b>${label(r.id)}</b><br><b>n/a</b>: ${NA_JUMP}` : `<b>${label(r.id)}</b><br><span class="k">${Mt.label}, ${sel ? `the ${sel.size} start states selected in C` : `all ${DATA.seeds.length} start states`}:</span><br>run 0 ${fmtMetric(state.metric, r.runs[0])}${r.runs.length > 1 ? ` · re-runs ${r.runs.slice(1).map((v) => fmtMetric(state.metric, v)).join(", ")} · mean ${fmtMetric(state.metric, r.mean)}` : ""}<br>${up && best && r.id !== best ? `<br>${(() => { const q = dBest(r), iv = sel ? null : adjustedInterval(best, r.id, null); return `${sgnInt(q.v * 100)} points vs. the best${iv ? ` (plausible range ${sgnInt(iv.lo)} … ${sgnInt(iv.hi)})` : ""}`; })()}<br>${sel ? `not tested on a selection made from the outcomes (best here: ${label(best)})` : `${tie(r) ? "<b>not distinguishable from the best</b>: the gap could be chance once all the pairs compared are counted" : "<b>worse than the best</b>, unlikely to be chance"} (best: ${label(best)})`}` : up && r.id === best ? "<br>best at this latency" : ""}<br><span class="k">${comparable(state.ref, r.id) ? "click = use as candidate" : "not compared with the current baseline: click a cell in A to change both"}</span>`))
     .on("mouseleave", hideTip);
   g.selectAll("g.rax").data([0]).join("g").attr("class", "axis rax").attr("transform", `translate(0,${bottom + 2})`)
     .call(d3.axisBottom(x).tickValues(up ? [0, 0.5, 1] : x.ticks(ax1 - ax0 >= 90 ? 3 : 2)).tickSize(3).tickFormat((v) => (Mt.pct ? `${Math.round(v * 100)}%` : `${v}`)))
@@ -288,7 +288,7 @@ export function flips(r, c, seeds) {
   const f = { ...rawFlips(r, c, seeds), ...seedTest(r, c, seeds) };
   const cmp = comparable(r, c);
   const q = cmp ? qValues().get(pairKey(r, c)) ?? 1 : null;
-  return { ...f, q, comparable: cmp, sig: cmp && !seeds && q < 0.05 };
+  return { ...f, q, comparable: cmp, sig: cmp && !seeds && q < 0.05, onSelection: !!seeds };
 }
 
 function rawFlips(r, c, seeds) {
@@ -389,11 +389,14 @@ export function chanceWords(f) {
   return f.sig ? "<b>unlikely to be chance</b>, even counting all the pairs compared" : "<b>could be chance</b> once all the pairs compared are counted";
 }
 
+// a signed whole number with a true minus sign (as everywhere else in the interface)
+export const sgnInt = (v) => { const k = Math.round(v); return k > 0 ? `+${k}` : k < 0 ? `−${-k}` : "0"; };
+
 // one line for tooltips: the result of the test on all three runs
 export function testLine(f) {
   const pq = `sign-flip test p ${f.p < 0.001 ? "< 0.001" : `= ${f.p.toFixed(3)}`}${f.q !== null && f.q !== undefined ? `, adjusted for all compared pairs q ${f.q < 0.001 ? "< 0.001" : `= ${f.q.toFixed(3)}`} (Benjamini–Hochberg)` : ""}`;
   // in percentage points, as A's cells and B's labels (net successes over all runs / episodes)
   const pt = Math.round((100 * f.net) / (f.nr * f.n));
   const net = `${pt > 0 ? "+" : pt < 0 ? "−" : "±"}${Math.abs(pt)} points`;
-  return `all ${f.nr} runs: candidate better in <b>${f.better}</b> start states, worse in <b>${f.worse}</b> (${net})${f.comparable === false ? "" : `<br><span class="k">details: ${pq}</span>`}`;
+  return `all ${f.nr} runs: candidate better in <b>${f.better}</b> start states, worse in <b>${f.worse}</b> (${net})${f.comparable === false || f.onSelection ? "" : `<br><span class="k">details: ${pq}</span>`}`;
 }

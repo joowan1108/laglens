@@ -8,6 +8,7 @@ export const DEFAULTS = {
   metric: "success_rate",  // what A, B and C show: success, or a cost (util.METRICS: idle_frac_mean, think_motion_mean, jump_mean)
   seed: null,              // selected initial state
   run: 0,                  // which of the three runs D and E replay: 0 = run 0, 1 / 2 = re-runs
+  ccost: null,             // the cost C plots when the question is success (null = the one that separates the pair)
   t: 0,                    // replay time step
   win: null,               // brushed time window [t0, t1] in the timeline
   brushed: null,           // Set of seeds selected in B (cross-filters A and B)

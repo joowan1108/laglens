@@ -114,7 +114,7 @@ function status(e, t, strat) {
   const moved = Math.hypot(e.ax[ta] - e.ax[to], e.ay[ta] - e.ay[to]);
   const verb = strat === "sync" ? (c.t_avail > c.t_obs ? "settled" : "moved") : "moved";
   return { k: "act", lines: [`plan from a picture ${e.age[t]} steps old`, c.t_avail > c.t_obs
-    ? `robot ${verb} ${moved.toFixed(0)} px while it was computed` : "computed without delay (d = 0)"] };
+    ? `${verb} ${moved.toFixed(0)} px during inference` : "computed without delay (d = 0)"] };
 }
 
 let focus = null;  // run hovered in the side cards: the other run is dimmed
@@ -127,6 +127,8 @@ function render() {
   const side = Math.max(140, Math.min(h - 6, w - cardW - 16));
   const s = d3.scaleLinear().domain([0, 512]).range([0, side]);
   slider.property("value", state.t);
+  // what the objects on the board are (one of each per run, in the run's colour)
+  d3.select("#dObj").html(DATA.task === "catch" ? "<b>●</b> pusher · <b>◯</b> ball (one per run)" : "<b>●</b> pusher · <b>T</b> block · dashed T = goal");
   tval.text(`t = ${state.t} (${(state.t / 10).toFixed(1)} s)`);
   const ball = DATA.task === "catch";
   const runs = [
@@ -245,6 +247,11 @@ function render() {
   svg.selectAll("text.split").data([0]).join("text").attr("class", "split").attr("x", cx).attr("y", 6 + 2 * 96 + 10)
     .attr("font-size", 10.5).attr("fill", COLOR.muted)
     .text(opened === null ? "the two runs stay together" : `t = ${opened.t}: ${opened.why}`)
+    .each(function () {  // fits the space beside the board (smaller type, then shortened)
+      const room = w - cx - 4; let fs = 10.5; this.style.fontSize = `${fs}px`;
+      while (this.getComputedTextLength() > room && fs > 8.5) { fs -= 0.5; this.style.fontSize = `${fs}px`; }
+      while (this.getComputedTextLength() > room && this.textContent.length > 12) this.textContent = this.textContent.slice(0, -2).trimEnd() + "…";
+    })
     .style("cursor", opened === null ? null : "pointer").on("click", () => { if (opened !== null) update({ t: opened.t }); })
     .call((q) => q.selectAll("title").data([0]).join("title").text("where the replay opens: the failing run's largest jump if it stands out, else where the outcomes part; click = go back there"));
 }

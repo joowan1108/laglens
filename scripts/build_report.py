@@ -436,6 +436,11 @@ def report_tokens():
     t["F5_I_MAX"] = f"{max(float(Ii[s]['jump_mean']) for s in Ii):.0f}"
     t["F5_BOTHFAIL_N"], t["F5_BOTHFAIL_I"] = len(band("0", "0")), med(band("0", "0"), Ii)
     t["F5_ISUCC"] = med([s for s in Ii if Ii[s]["success"] == "1"], Ii)
+    # C's strip: run-0 episodes of both schedules, failed vs. succeeded, common-language effect size
+    E_ = [(float(D_[s]["jump_mean"]), D_[s]["success"] == "1") for D_ in (Nn, Ii) for s in D_ if D_[s]["jump_mean"] != ""]
+    fl, sc = [v for v, ok in E_ if not ok], [v for v, ok in E_ if ok]
+    t["AUC_J44"] = round(100 * sum((f > s_) + 0.5 * (f == s_) for f in fl for s_ in sc) / (len(fl) * len(sc)))
+    assert t["AUC_J44"] > 60, "failed episodes tend to have the larger jumps"
     for strat in ("naive", "inpaint"):
         rows = [r for e in ep for r in ep[e].values() if r["strategy"] == strat and r["replicate"] == "0"]
         for ok, k in (("0", "FAIL"), ("1", "SUCC")):

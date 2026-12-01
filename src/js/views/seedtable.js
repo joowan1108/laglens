@@ -41,7 +41,7 @@ const WHY = {
 };
 // with a cost chosen in the header, C shows that cost; with "Success", the cost that separates the pair
 const BY_METRIC = { idle_frac_mean: "idle", think_motion_mean: "stale", jump_mean: "jump" };
-const costKey = () => BY_METRIC[state.metric] || autoCost();
+const costKey = () => BY_METRIC[state.metric] || state.ccost || autoCost();
 // one scale per cost and task (all 21 schedules), so a dumbbell means the same in every pair
 let domCache = { task: null, d: {} };
 function domain(k) {
@@ -65,12 +65,18 @@ export function rebuildColumns() { brushKey = null; }
 export function initSeedTable() {
   ctrSel = d3.select("#seedControls");
   ctrSel.append("span").attr("class", "ctext");
+  // which cost the right side plots: named as a control (with Success in the header it is chosen here,
+  // by default the one that separates the pair; with a cost in the header C follows the header)
+  const cs = ctrSel.append("span").attr("class", "cseg");
+  cs.append("span").attr("class", "lead2").text("right:");
+  cs.append("span").attr("class", "seg").selectAll("button").data(Object.keys(COSTS)).join("button").text((d) => COSTS[d].btn)
+    .on("click", (ev, d) => { if (!BY_METRIC[state.metric]) update({ ccost: d === autoCost() ? null : d }); });
   root = d3.select("#seedtable");
   svg = root.append("svg");
   rebuildColumns();
   render();
   bus.on("change.seedtable", (keys) => {
-    if (["task", "ref", "cand", "seed", "run", "brushed", "hoverSeed", "metric"].some((k) => keys.has(k))) render();
+    if (["task", "ref", "cand", "seed", "run", "brushed", "hoverSeed", "metric", "ccost"].some((k) => keys.has(k))) render();
   });
 }
 
@@ -116,6 +122,8 @@ function render() {
     ${nRe ? `· <b>${solid} of these ${flipsN.length} flips</b> come back in all ${nRe + 1} runs of both schedules; <b>≈</b> marks the others · a plain re-run alone flips ${f1(fr)} (baseline) and ${f1(fc)} (candidate) · <b>all ${T.nr} runs: ${T.better} better, ${T.worse} worse</b>${T.comparable ? (T.sig ? " (framed in A)" : " (not established)") : ""}` : ""}`);
   const ck = costKey(), C = COSTS[ck], k = C.k;
   ctrSel.select(".ctext").html(`row = start state · <span class="sw okb"></span><span class="sw okc"></span> success under baseline / candidate, empty = failure${nRe ? " · narrow = run again (click any cell to replay that run)" : ""} · right: what each run paid`);
+  ctrSel.select(".cseg").attr("title", BY_METRIC[state.metric] ? "follows the question in the header" : `with Success in the header, C shows a cost: by default ${COSTS[autoCost()].btn.toLowerCase()}, ${WHY[autoCost()]}`)
+    .selectAll("button").classed("on", (d) => d === ck).property("disabled", () => !!BY_METRIC[state.metric]);
   const { w, h } = size(root.node());
   svg.attr("width", w).attr("height", h);
   const top = 52, bottom = 30, left = 34;
@@ -197,7 +205,7 @@ function render() {
   svg.selectAll("text.dht").data([0]).join("text").attr("class", "dht").attr("x", dl).attr("y", top - 18).attr("font-size", 10.5).attr("font-weight", 700)
     .html(`<tspan fill="${COLOR.ref}">●</tspan> baseline → <tspan fill="${COLOR.cand}">●</tspan> candidate`);
   svg.selectAll("text.dht2").data([0]).join("text").attr("class", "dht2 axis-title").attr("x", dl).attr("y", top - 6).attr("font-size", 9)
-    .text(`${C.name}, in the same start state${BY_METRIC[state.metric] ? "" : ` · shown because it is ${WHY[ck]}`}`);
+    .text(`${C.name}, in the same start state`);
   const naSide = [["baseline", state.ref], ["candidate", state.cand]].filter(([, id]) => !defined(id, k)).map(([w_]) => w_);
   svg.selectAll("text.dna").data(naSide.length ? [0] : []).join("text").attr("class", "dna axis-title").attr("x", dr).attr("y", top - 18).attr("text-anchor", "end")
     .attr("font-size", 9).text(`${C.btn}: n/a for the ${naSide.join(" and ")}`)
@@ -259,11 +267,33 @@ function render() {
   const valsOf = (id) => DATA.seeds.map((sd) => DATA.ep.get(id).get(sd)?.[k]).filter((v) => v !== null && v !== undefined);
   const flat = (id) => { const v = valsOf(id); return v.length > 0 && d3.max(v) - d3.min(v) < (C.pct ? 0.03 : 0.5); };
   // sync's idle share is set by d and h (≈ d/(d+h)); it varies only where an episode ends mid-wait
-  const syncIdle = k === "idle_frac" && [state.ref, state.cand].every((id) => DATA.schedById.get(id).strategy === "sync");
-  const constant = syncIdle || (flat(state.ref) && flat(state.cand));
+  // idle: sync's share is fixed by d and h, async's is ~0 (only its start-up wait)
+  const fixedIdle = (id) => k === "idle_frac" && (DATA.schedById.get(id).strategy === "sync" || flat(id));
+  const constant = (fixedIdle(state.ref) && fixedIdle(state.cand)) || (flat(state.ref) && flat(state.cand));
   svg.selectAll("text.dconst").data(constant ? [0] : []).join("text").attr("class", "dconst").attr("x", (dl + dr) / 2).attr("y", (top + L.bottom) / 2)
     .attr("text-anchor", "middle").attr("font-size", 12).attr("fill", COLOR.muted)
     .text(() => `${C.btn}: baseline ${fmt(d3.median(valsOf(state.ref)), k)}, candidate ${fmt(d3.median(valsOf(state.cand)), k)} in every start state (fixed by the schedule)`);
+  // T4 (does the cost go with failure?): the run-0 episodes of both schedules split by outcome, on the
+  // dumbbells' scale type, with medians and a common-language effect size: in how many of all
+  // (failed, succeeded) pairs of episodes the failed one paid more
+  const hdrEnd = svg.select("text.dht2").node()?.getComputedTextLength() ?? 0;
+  const sx0 = Math.max(dl + hdrEnd + 30, dl + (dr - dl) * 0.5), sx1 = dr;
+  const epsAll = [state.ref, state.cand].flatMap((id, ri) => DATA.seeds.map((s_) => DATA.ep.get(id).get(s_)).filter((e) => e && e[k] !== null && e[k] !== undefined).map((e) => ({ v: e[k], ok: e.success, ri })));
+  const fail = epsAll.filter((e) => !e.ok), succ = epsAll.filter((e) => e.ok);
+  const showStrip = !constant && sx1 - sx0 > 140 && fail.length && succ.length;
+  const xs = (C.pct ? d3.scaleLinear() : d3.scaleSymlog().constant(1)).domain(x.domain()).range([sx0 + 64, sx1 - 4]);
+  let auc = null;
+  if (showStrip) { let w_ = 0; for (const f of fail) for (const s_ of succ) w_ += f.v > s_.v ? 1 : f.v === s_.v ? 0.5 : 0; auc = w_ / (fail.length * succ.length); }
+  const rowsS = showStrip ? [{ t: "failed", d: fail, y: 10 }, { t: "succeeded", d: succ, y: 24 }] : [];
+  const st_ = svg.selectAll("g.ostrip").data(rowsS, (r) => r.t).join((en) => { const g = en.append("g").attr("class", "ostrip"); g.append("text").attr("class", "ol"); g.append("line").attr("class", "om"); return g; })
+    .attr("transform", (r) => `translate(0,${r.y})`);
+  st_.select(".ol").attr("x", sx0 + 60).attr("y", 3.5).attr("text-anchor", "end").attr("font-size", 9).attr("fill", COLOR.muted).text((r) => `${r.t} (${r.d.length})`);
+  st_.selectAll("circle").data((r) => r.d).join("circle").attr("cx", (e) => xs(e.v)).attr("r", 2.1).attr("fill", (e) => (e.ri ? COLOR.cand : COLOR.ref)).attr("fill-opacity", 0.55);
+  st_.select(".om").attr("x1", (r) => xs(d3.median(r.d, (e) => e.v))).attr("x2", (r) => xs(d3.median(r.d, (e) => e.v))).attr("y1", -6).attr("y2", 6).attr("stroke", COLOR.ink).attr("stroke-width", 2);
+  svg.selectAll("text.oauc").data(showStrip ? [0] : []).join("text").attr("class", "oauc").attr("x", sx1).attr("y", 45).attr("text-anchor", "end").attr("font-size", 9).attr("fill", COLOR.ink)
+    .text(() => `failed paid more in ${Math.round(auc * 100)} %`)
+    .on("mousemove", (ev) => showTip(ev, `<b>does this cost go with failure?</b> Every run-0 episode of both schedules, split by outcome (dots; tick = median).<br>In <b>${Math.round(auc * 100)} %</b> of all (failed, succeeded) pairs of episodes the failed one paid more (50 % = no association). An association, not a cause.`))
+    .on("mouseleave", hideTip);
   const db = svg.selectAll("g.db").data(constant ? [] : order, (r) => r.seed).join((en) => {
     const q = en.append("g").attr("class", "db").style("cursor", "pointer");
     q.append("rect").attr("class", "hit"); q.append("line").attr("class", "bar");

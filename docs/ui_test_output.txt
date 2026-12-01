@@ -2,7 +2,7 @@ PASS  guide shown on first visit
 PASS  guide is a step-by-step tour that highlights each view (7 steps)
 PASS  guide closes
 PASS  the header names the compared pair with role and strategy
-PASS  A pair overview and B latency response are shown together
+PASS  A pair overview and B latency response are shown together (side by side, or stacked on laptop widths)
 PASS  A shows only my latency (d = 4): its 45 pairs, each exactly once, no diagonal, no mirrored cells, no hatched pairs
 PASS  A is the triangle at d = 4 (36) and the column against no latency (9)
 PASS  pair overview frames pairs whose paired difference is unlikely to be chance
@@ -35,6 +35,8 @@ PASS  B shows each of the three runs of every drawn schedule as a small hollow m
 PASS  B tooltip gives the paired difference to the baseline
 PASS  B's legend names only the pair's strategies and horizons
 PASS  without a sync series, B's async series start at d = 0 from one grey point (no latency: every strategy is the same)
+PASS  C names the cost it shows as a control, and with Success in the header it can be switched (here: Jump)
+PASS  C shows the cost by outcome with an effect size (T4)
 PASS  C shows a cost that varies per start state when the question is success (sync vs. async: outdated plan, not sync's fixed idle share)
 PASS  the question in the header (Jump) changes A, B and C together
 PASS  costs are described, not tested: no frames in A
@@ -66,6 +68,7 @@ PASS  E shows ordinary motion under the jumps and the final value of each run
 PASS  D says why it opened where it did
 PASS  E chunk hover links to D
 PASS  E brush sets window
+PASS  a drag that starts on E's think/act lanes selects a time window too
 PASS  D draws brushed window path
 PASS  Esc clears window
 PASS  A's ranking column shows the 9 schedules at the pair's latency (d = 4) on the matrix rows, each with its 3 runs, and names the best by the mean

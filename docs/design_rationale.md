@@ -121,3 +121,11 @@ Channel rankings follow Munzner [1] (based on Cleveland & McGill [2] and Heer & 
 18. E. R. Tufte. *The Visual Display of Quantitative Information*, 1983.
 19. M. Brehmer, B. Lee, B. Bach, N. H. Riche, T. Munzner. Timelines revisited: A design space and considerations for expressive storytelling. *IEEE TVCG* 23(9), 2017.
 20. C. Plaisant, B. Milash, A. Rose, S. Widoff, B. Shneiderman. LifeLines: Visualizing personal histories. *ACM CHI* 1996.
+
+### Later additions (third review)
+| Decision | Why |
+|---|---|
+| C: the plotted cost is a visible control (Idle · Outdated plan · Jump) | With Success in the header C still needs a cost; naming it as a control replaces a silent choice. |
+| C: cost-by-outcome strip with "failed paid more in X %" (run 0, both schedules) | Supports T4 directly with an effect size instead of band medians; stated as an association. |
+| E: jump scale capped at 2 × the 95th percentile, ▲ on cut bars | One extreme jump (a plan pointing off the table) otherwise flattens every other bar. |
+| Widths ≤ 1600 px: A and B stacked, page scrolls | Squeezing all five views made A lose its values and B its labels on laptops. |
