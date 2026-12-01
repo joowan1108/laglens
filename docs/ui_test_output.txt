@@ -62,7 +62,7 @@ PASS  E chunk hover links to D
 PASS  E brush sets window
 PASS  D draws brushed window path
 PASS  Esc clears window
-PASS  A ranks the 9 schedules at the pair's latency (d = 4) by the mean success of their 3 runs, best first
+PASS  A's ranking column shows the 9 schedules at the pair's latency (d = 4) on the matrix rows, each with its 3 runs, and names the best by the mean
 PASS  a row of the ranking sets the candidate
 PASS  the ranking follows 'my latency'
 PASS  ⇄ swap exchanges baseline and candidate; A marks the same cell, dashed, and says it is seen the other way round

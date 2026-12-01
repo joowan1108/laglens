@@ -240,9 +240,10 @@ with sync_playwright() as p:
 
     # A's ranking strip, reset, resize, URL state
     pg.evaluate("window.LagLens.update({ref:'sync_d4_h4', cand:'inpaint_d4_h4', dfocus:null, metric:'success_rate'})"); pg.wait_for_timeout(300)
-    rk = pg.evaluate("""[...document.querySelectorAll('#pairs g.rr')].map(g=>{const r=d3.select(g).datum(); return [r.id, r.mean, r.runs.length]})""")
-    ok("A ranks the 9 schedules at the pair's latency (d = 4) by the mean success of their 3 runs, best first",
-       len(rk) == 9 and all(x[0].split("_")[1] == "d4" and x[2] == 3 for x in rk) and all(rk[i][1] >= rk[i+1][1] for i in range(8)))
+    rk = pg.evaluate("""[...document.querySelectorAll('#pairs g.rr')].map(g=>{const r=d3.select(g).datum(); return [r.id, r.mean, r.runs.length, g.querySelector('text.db')?.textContent]})""")
+    best = max(rk, key=lambda x: x[1])
+    ok("A's ranking column shows the 9 schedules at the pair's latency (d = 4) on the matrix rows, each with its 3 runs, and names the best by the mean",
+       len(rk) == 9 and all(x[0].split("_")[1] == "d4" and x[2] == 3 for x in rk) and best[3] == "best" and sum(x[3] == "best" for x in rk) == 1)
     pg.locator("#pairs g.rr").nth(1).click(force=True); pg.wait_for_timeout(200)
     ok("a row of the ranking sets the candidate", S("cand") == rk[1][0] and S("ref") == "sync_d4_h4")
     pg.evaluate("window.LagLens.update({dfocus:2})"); pg.wait_for_timeout(200)
