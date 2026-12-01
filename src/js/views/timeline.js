@@ -147,6 +147,10 @@ function render() {
       .attr("fill", COLOR.seam).style("cursor", "pointer")
       .on("mousemove", (ev, s) => showTip(ev, `<b>jump at a chunk switch</b> (boundary discontinuity) at t=${s.t}: the new chunk's first action is <b>${s.gap.toFixed(1)} px</b> away from what the old chunk planned next<br><span class="k">normal motion in this run:</span> ≈ ${normal.toFixed(1)} px per step`))
       .on("mouseleave", hideTip).on("click", (ev, s) => update({ t: s.t }));
+    // no switch left the old chunk a planned next action (e.g. async d4 h11): say so instead of an empty track
+    g.selectAll("text.nojump").data(e.seams.length ? [] : [0]).join("text").attr("class", "nojump axis-title")
+      .attr("x", m.l + 4).attr("y", Math.max(motH - 4, 12)).attr("font-size", 9)
+      .text("jump n/a: no chunk switch at which the old chunk still had a planned next action");
   });
 
   geom = { lanes, thinkY: motH + 4, thinkH, actY: motH + 4 + thinkH + 4, actH };

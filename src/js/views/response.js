@@ -6,8 +6,8 @@
 // Small hollow marks = the same schedule simply run again (its re-runs), joined by a thin line: the
 // spread that chance alone produces. Filled = unlikely to be chance (exact McNemar, FDR 5 %).
 import { state, update, bus } from "../state.js";
-import { DATA, STRATEGIES, STRAT_LABEL, LATENCIES, HORIZONS, label, aggregate, missingReason, reruns, whyNot } from "../data.js";
-import { COLOR, STRAT_COLOR, STRAT_SYMBOL, METRICS, fmtMetric, showTip, hideTip, size } from "../util.js";
+import { DATA, STRATEGIES, STRAT_LABEL, LATENCIES, HORIZONS, label, aggregate, missingReason, reruns, whyNot, defined } from "../data.js";
+import { COLOR, STRAT_COLOR, STRAT_SYMBOL, METRICS, fmtMetric, showTip, hideTip, size, NA_JUMP } from "../util.js";
 import { flips } from "./pairs.js";
 
 let root, svg, noteSel, hoverStrat = null;
@@ -50,6 +50,7 @@ function points() {
     if (!a || a.v === null) continue;
     const self = s.schedule === state.ref;
     const dl = self ? { v: 0, lo: 0, hi: 0 } : aggregate(s.schedule, state.metric, state.brushed, state.ref);
+    if (dl.v === null) continue;
     const f = self || !isS() ? null : flips(state.ref, s.schedule, state.brushed);  // only the outcome is tested
     // its plain re-runs on the same scale: their success minus the baseline's (run 0)
     const re = reruns(s.schedule).map((k) => aggregate(k, state.metric, state.brushed).v).filter((v) => v !== null);
@@ -70,12 +71,21 @@ function render() {
   const { w, h } = size(root.node());
   svg.attr("width", w).attr("height", h);
   const pts = points();
+  // a cost that is not defined for the baseline (jump of async d4 h11) has no zero line to draw against
+  if (!pts.length || !defined(state.ref, state.metric)) {
+    svg.selectAll("*").remove();
+    svg.append("text").attr("x", w / 2).attr("y", h / 2).attr("text-anchor", "middle").attr("font-size", 11).attr("fill", COLOR.muted)
+      .text(`${METRICS[state.metric].btn}: n/a for the baseline ${label(state.ref)}`);
+    noteSel.html(`<b>n/a</b> for the baseline: ${NA_JUMP} · choose another baseline in A, or another question in the header`);
+    return;
+  }
+  const naIds = DATA.schedules.filter((q) => !q.replicate && !defined(q.schedule, state.metric)).map((q) => q.schedule);
   const base = aggregate(state.ref, state.metric, state.brushed)?.v ?? 0;
   const Mt = METRICS[state.metric], what = isS() ? "success" : Mt.btn.toLowerCase();
   for (const p of pts) p.re = p.reAbs.map((v) => v - base);
   noteSel.html(state.brushed
     ? `${isS() ? "Success" : Mt.btn} minus the baseline's on the <b>${n} start states selected in C</b> (Esc clears)${isS() ? " · nothing filled: the selection was made from the outcomes" : ""}`
-    : `Point = that schedule's ${what} minus the baseline's on the same ${n} start states · ${isS() ? "filled = unlikely to be chance (FDR 5 %) · dashed outline = not compared with this baseline" : `<b>${Mt.label}</b>: higher = pays more (costs are described, not tested, so nothing is filled)`} · small hollow = the same schedule run again · click = candidate, shift-click = baseline`);
+    : `Point = that schedule's ${what} minus the baseline's on the same ${n} start states · ${isS() ? "filled = unlikely to be chance (FDR 5 %) · dashed outline = not compared with this baseline" : `<b>${Mt.label}</b>: higher = pays more (costs are described, not tested, so nothing is filled)`} · small hollow = the same schedule run again · click = candidate, shift-click = baseline${naIds.length ? ` · <b>n/a</b> (no point) for ${naIds.map(label).join(", ")}: ${NA_JUMP}` : ""}`);
   const m = { l: 40, r: 30, t: 10, b: 34 };
   const x = d3.scaleLinear().domain([-0.45, LATENCIES[LATENCIES.length - 1] + 0.45]).range([m.l, w - m.r]);
   // the scale covers exactly 0 … 100 % success, shifted so that the baseline sits at 0

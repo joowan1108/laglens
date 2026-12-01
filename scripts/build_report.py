@@ -147,6 +147,21 @@ def report_tokens():
         t[f"{P}_ROW_N"], t[f"{P}_ROW_SIG"] = len(row), sum(q[p] < 0.05 for p in row)
     ep = eps["pusht"]
     t["P_G_SI4"], t["P_L_SI4"] = flips(ep, "sync_d4_h4", "inpaint_d4_h4")
+    # Finding 1: latency alone (sync at one h, two latencies) vs. the horizon
+    _, prs, qq = fdr(ep)
+    lat = [p_ for p_ in prs if all(parse(x)[0] == "sync" for x in p_) and parse(p_[0])[2] == parse(p_[1])[2]]
+    t["P_SYNCLAT_N"], t["P_SYNCLAT_SIG"] = len(lat), sum(qq[p_] < 0.05 for p_ in lat)
+    a_, b_ = sorted(min(lat, key=lambda p_: qq[p_]), key=lambda x: parse(x)[1])  # the closest one, lower latency first
+    t["P_SL_H"], t["P_SL_DA"], t["P_SL_DB"] = parse(a_)[2], parse(a_)[1], parse(b_)[1]
+    t["P_SL_G"], t["P_SL_L"] = flips(ep, a_, b_)
+    t["P_SL_Q"] = f"{qq[min(lat, key=lambda p_: qq[p_])]:.2f}"
+    r0 = lambda s: f"{100 * sum(int(r['success']) for r in ep[s].values()) / len(ep[s]):.0f}"
+    t["P_SL_RA"], t["P_SL_RB"] = r0(a_), r0(b_)
+    t["P_G_I0"], t["P_L_I0"] = flips(ep, "sync_d0_h4", "inpaint_d4_h4")
+    i0 = qq.get(("inpaint_d4_h4", "sync_d0_h4"), qq.get(("sync_d0_h4", "inpaint_d4_h4")))
+    assert t["P_SYNCLAT_SIG"] == 0, "Finding 1: a latency step of sync is framed in PushT"
+    assert i0 < 0.05, "Finding 1: inpaint d4 h4 vs. sync d0 h4 is not framed"
+    t["N_EP0"] = f"{sum(r['replicate'] == '0' for e in eps.values() for s in e.values() for r in s.values()):,}"
     # PushT seed 1017: naive d4 h4 (fails) vs. inpaint d4 h4 (succeeds)
     run = lambda task, sid, seed: next(e for e in json.load(open(TASK_RUNS[task] / f"{sid}.json"))["episodes"] if e["seed"] == seed)
     dist = lambda a, b: math.hypot(a[0] - b[0], a[1] - b[1])
@@ -174,7 +189,8 @@ def report_tokens():
     for strat in ("naive", "inpaint"):
         rows = [r for e in ep for r in ep[e].values() if r["strategy"] == strat and r["replicate"] == "0"]
         for ok, k in (("0", "FAIL"), ("1", "SUCC")):
-            t[f"F5_{strat.upper()}_{k}"] = f"{st.median(float(r['jump_mean']) for r in rows if r['success'] == ok):.0f}"
+            # jump is missing where no switch had a planned next action (async d4 h11)
+            t[f"F5_{strat.upper()}_{k}"] = f"{st.median(float(r['jump_mean']) for r in rows if r['success'] == ok and r['jump_mean'] != ''):.0f}"
     # Catch seed 1010
     cep = eps["catch"]
     S4, I4, S0 = (run("catch", s, 1010) for s in ("sync_d4_h4", "inpaint_d4_h4", "sync_d0_h4"))

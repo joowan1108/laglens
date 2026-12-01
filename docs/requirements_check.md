@@ -42,7 +42,7 @@ Checked on 2026-10-28 against the proposal slides; implementation items re-check
 |---|---|---|
 | ≥ 3 interactive vis components supporting the primary persona | ✅ | 5 linked views A–E (A Pair Overview + ranking strip, B Latency Response, C Paired Seed Table, D Workspace Replay, E Execution Timeline) |
 | Justification by task, attribute types, scalability | ✅ | slide 5 idiom table, slide 6 mark/channel table (effectiveness ranking, hue budget, CVD check, scalability), report §4, `docs/design_rationale.md` (20 VIS references) |
-| Interactions per vis | ✅ | select (click a pair cell or ranking row), brush, link, filter, tooltip, play/scrub; `docs/ui_test_output.txt` (74/74 checks pass, 0 console errors) |
+| Interactions per vis | ✅ | select (click a pair cell or ranking row), brush, link, filter, tooltip, play/scrub; `docs/ui_test_output.txt` (76/76 checks pass, 0 console errors) |
 
 ## 5 Sketch (2 pts)
 | Item | Status | Evidence |

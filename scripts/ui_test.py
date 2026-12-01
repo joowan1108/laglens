@@ -145,6 +145,16 @@ with sync_playwright() as p:
        and "jump" in pg.inner_text("#responseNote") and "pays" in pg.inner_text("#pairNote")
        and pg.evaluate("d3.select(document.querySelector('#pairs rect.cur')).datum().v") != v0)
     ok("costs are described, not tested: no frames in A", pg.evaluate("[...document.querySelectorAll('#pairs rect.pc')].filter(r=>r.getAttribute('stroke')==='#1d1d1f').length") == 0)
+    # async d4 h11 runs every chunk to its end: its jump is undefined and must read n/a, never 0
+    ref0, cand0 = S("ref"), S("cand")
+    pg.evaluate("window.LagLens.update({ref:'sync_d4_h11', cand:'naive_d4_h11'})"); pg.wait_for_timeout(400)
+    ok("undefined jump (async d4 h11) reads n/a in A's cell and ranking, B's note and C, with no 0 drawn",
+       pg.evaluate("d3.select(document.querySelector('#pairs rect.cur')).datum().v") is None
+       and "n/a" in pg.inner_text("#responseNote") and "n/a" in pg.inner_text("#seedtable")
+       and pg.evaluate("[...document.querySelectorAll('#pairs g.rank text.na')].length") == 2)
+    pg.evaluate("window.LagLens.update({ref:'naive_d4_h11', cand:'inpaint_d4_h11'})"); pg.wait_for_timeout(400)
+    ok("an undefined baseline jump: B says n/a instead of drawing against a zero line", "n/a for the baseline" in pg.inner_text("#responseNote"))
+    pg.evaluate(f"window.LagLens.update({{ref:'{ref0}', cand:'{cand0}'}})"); pg.wait_for_timeout(300)
     pg.click("#metricSeg button:has-text('Success')"); pg.wait_for_timeout(300)
     ok("back to success: frames return", pg.evaluate("[...document.querySelectorAll('#pairs rect.pc')].filter(r=>r.getAttribute('stroke')==='#1d1d1f').length") == NFR)
     ok("C re-run cells: two narrow cells per schedule and start state", pg.locator("#seedtable rect.cr").count() == 2 * 2 * 30)

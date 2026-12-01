@@ -9,8 +9,8 @@
 // Rows are grouped by how the outcome changes from baseline to candidate, so the start states that
 // flip are listed first and the right part shows whether the flip comes with a change in cost.
 import { state, update, bus } from "../state.js";
-import { DATA, STRAT_LABEL, label, outcomes, reruns, rerunFlips } from "../data.js";
-import { COLOR, showTip, hideTip, size } from "../util.js";
+import { DATA, STRAT_LABEL, label, outcomes, reruns, rerunFlips, defined } from "../data.js";
+import { COLOR, showTip, hideTip, size, NA_JUMP } from "../util.js";
 
 let root, svg, ctrSel, brush, brushKey = null;
 const COSTS = {
@@ -24,7 +24,8 @@ const COSTS = {
 // the cost that separates the two schedules of the pair: sync with latency pays by waiting, the others by jumps
 function autoCost() {
   const waits = (id) => { const q = DATA.schedById.get(id); return q.strategy === "sync" && q.latency > 0; };
-  return waits(state.ref) || waits(state.cand) ? "idle" : "jump";
+  // when neither side has a jump (async d4 h11), the outdated plan is what they pay instead
+  return waits(state.ref) || waits(state.cand) ? "idle" : defined(state.ref, "jump_mean") || defined(state.cand, "jump_mean") ? "jump" : "stale";
 }
 // with a cost chosen in the header, C shows that cost; with "Success", the cost that separates the pair
 const BY_METRIC = { idle_frac_mean: "idle", think_motion_mean: "stale", jump_mean: "jump" };
@@ -35,7 +36,7 @@ function domain(k) {
   if (domCache.task !== DATA.task) domCache = { task: DATA.task, d: {} };
   if (!domCache.d[k]) {
     const ids = new Set(DATA.schedules.map((x) => x.schedule));
-    domCache.d[k] = [0, d3.max(DATA.episodes, (r) => (ids.has(r.schedule) ? r[k] : 0))];
+    domCache.d[k] = [0, d3.max(DATA.episodes, (r) => (ids.has(r.schedule) ? r[k] ?? 0 : 0))];
   }
   return domCache.d[k];
 }
@@ -178,6 +179,10 @@ function render() {
     .html(`<tspan fill="${COLOR.ref}">●</tspan> baseline → <tspan fill="${COLOR.cand}">●</tspan> candidate`);
   svg.selectAll("text.dht2").data([0]).join("text").attr("class", "dht2 axis-title").attr("x", dl).attr("y", top - 6).attr("font-size", 9)
     .text(`${C.name}, in the same start state${BY_METRIC[state.metric] ? "" : ` · shown because it is ${C.who === "what sync pays" ? "what a waiting schedule pays" : "what separates these two schedules"}`}`);
+  const naSide = [["baseline", state.ref], ["candidate", state.cand]].filter(([, id]) => !defined(id, k)).map(([w_]) => w_);
+  svg.selectAll("text.dna").data(naSide.length ? [0] : []).join("text").attr("class", "dna axis-title").attr("x", dr).attr("y", top - 18).attr("text-anchor", "end")
+    .attr("font-size", 9).text(`${C.btn}: n/a for the ${naSide.join(" and ")}`)
+    .on("mousemove", (ev) => showTip(ev, `<b>n/a</b>: ${NA_JUMP}`)).on("mouseleave", hideTip);
 
   // brush over the dumbbell rows = select seeds (cross-filters A, dims rows)
   const bkey = `${w}x${h}|${state.ref}|${state.cand}|${nRe}`;
@@ -198,7 +203,7 @@ function render() {
 
   // band headers: label, count, median R and C value as ticks; click = select band
   const bands = L.groups;
-  const med = (g, which) => d3.median(g.seeds, (s) => DATA.ep.get(which).get(s)[k]);
+  const med = (g, which) => d3.median(g.seeds, (s) => DATA.ep.get(which).get(s)[k]) ?? null;
   const bh = svg.selectAll("g.band").data(bands, (g) => g.key).join((en) => {
     const q = en.append("g").attr("class", "band").style("cursor", "pointer");
     // the text is drawn over the median ticks with a halo, so a tick never strikes through it
@@ -211,7 +216,7 @@ function render() {
     .attr("stroke", "#f2f2f5").attr("stroke-width", 4).attr("paint-order", "stroke").attr("stroke-linejoin", "round")
     .text((g) => { const z = g.seeds.filter((x) => noisy.has(x)).length; return `${g.name}  ${g.seeds.length}${z && (g.key === "gain" || g.key === "loss") ? `  (≈ ${z} not repeatable)` : ""}`; });
   for (const [cls, which, col] of [["mr", state.ref, COLOR.ref], ["mc", state.cand, COLOR.cand]]) {
-    bh.select(`.${cls}`).attr("x1", (g) => x(med(g, which))).attr("x2", (g) => x(med(g, which))).attr("y1", 2).attr("y2", L.headH - 1)
+    bh.select(`.${cls}`).attr("display", (g) => (med(g, which) === null ? "none" : null)).attr("x1", (g) => x(med(g, which) ?? 0)).attr("x2", (g) => x(med(g, which) ?? 0)).attr("y1", 2).attr("y2", L.headH - 1)
       .attr("stroke", col).attr("stroke-width", 2.5);
   }
   bh.on("click", (ev, g) => update({ brushed: new Set(g.seeds) }))
@@ -228,12 +233,14 @@ function render() {
   db.transition().duration(300).attr("transform", (r) => `translate(0,${r.y + rh / 2})`);
   const rad = Math.max(1.8, Math.min(3.4, rh * 0.34));
   const val = (r, which) => DATA.ep.get(which).get(r.seed)[k];
+  const has = (r, which) => val(r, which) !== null && val(r, which) !== undefined;
+  const vx = (r, which) => x(val(r, which) ?? 0);
   db.select(".hit").attr("pointer-events", "none").attr("x", dl - 8).attr("y", -rh / 2).attr("width", dr - dl + 8).attr("height", rh)
     .attr("fill", (r) => (focus(r.seed) ? "#e6e6eb" : "transparent"));
-  db.select(".bar").attr("x1", (r) => x(val(r, state.ref))).attr("x2", (r) => x(val(r, state.cand)))
+  db.select(".bar").attr("display", (r) => (has(r, state.ref) && has(r, state.cand) ? null : "none")).attr("x1", (r) => vx(r, state.ref)).attr("x2", (r) => vx(r, state.cand))
     .attr("stroke", (r) => (focus(r.seed) ? COLOR.sel : "#b4b4bc")).attr("stroke-width", (r) => (focus(r.seed) ? 2 : 1.2));
-  db.select(".pr").attr("cx", (r) => x(val(r, state.ref))).attr("r", rad).attr("fill", COLOR.ref);
-  db.select(".pc").attr("cx", (r) => x(val(r, state.cand))).attr("r", rad).attr("fill", COLOR.cand).attr("stroke", "#fff").attr("stroke-width", 0.5);
+  db.select(".pr").attr("display", (r) => (has(r, state.ref) ? null : "none")).attr("cx", (r) => vx(r, state.ref)).attr("r", rad).attr("fill", COLOR.ref);
+  db.select(".pc").attr("display", (r) => (has(r, state.cand) ? null : "none")).attr("cx", (r) => vx(r, state.cand)).attr("r", rad).attr("fill", COLOR.cand).attr("stroke", "#fff").attr("stroke-width", 0.5);
   db.on("mousemove", (ev, r) => {
     const a = DATA.ep.get(state.ref).get(r.seed), c = DATA.ep.get(state.cand).get(r.seed);
     showTip(ev, `<b>seed ${r.seed}</b> · ${BANDS.find((b) => b.key === band(r.seed)).long}<br>
@@ -253,7 +260,7 @@ function render() {
 }
 
 function fmt(v, k) {
-  if (v === null || v === undefined) return "–";
+  if (v === null || v === undefined) return "n/a";
   if (k === "idle_frac") return `${Math.round(v * 100)}%`;
   const a = Math.abs(v);
   return a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1) : v.toFixed(2);

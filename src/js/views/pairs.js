@@ -6,8 +6,8 @@
 // for success (binary, paired) an exact McNemar test on the start states that flip, p < 0.05; for the
 // cost questions the 95 % interval of the paired difference excludes 0. Click a cell = load that pair.
 import { state, update, bus } from "../state.js";
-import { DATA, STRATEGIES, HORIZONS, LATENCIES, label, aggregate, comparable, whyNot, reruns, rerunFlips } from "../data.js";
-import { COLOR, STRAT_COLOR, STRAT_SYMBOL, METRICS, fmtMetric, showTip, hideTip, size } from "../util.js";
+import { DATA, STRATEGIES, HORIZONS, LATENCIES, label, aggregate, comparable, whyNot, reruns, rerunFlips, defined } from "../data.js";
+import { COLOR, STRAT_COLOR, STRAT_SYMBOL, METRICS, fmtMetric, showTip, hideTip, size, NA_JUMP } from "../util.js";
 
 const BETTER = "#5e3c99", WORSE = "#8a8a92", MID = "#f7f7f8";
 const ORDER_H = [4, 8, 11];
@@ -23,7 +23,7 @@ function scale() {
     // 75th percentile of |difference| over the comparable pairs, so that one extreme schedule (Catch
     // naive d4 h4 jumps) does not wash out every other cell; larger values take the end colour
     const vs = [];
-    for (const a of ids) for (const b of ids) if (a < b && comparable(a, b)) vs.push(Math.abs(aggregate(b, state.metric, null, a).v));
+    for (const a of ids) for (const b of ids) if (a < b && comparable(a, b)) { const v = aggregate(b, state.metric, null, a).v; if (v !== null) vs.push(Math.abs(v)); }
     scaleCache = { key, v: Math.max(1, d3.quantile(vs.sort(d3.ascending), 0.75)) };
   }
   return scaleCache.v;
@@ -80,7 +80,7 @@ function render() {
     if (!comparable(r.id, c.id)) { cells.push({ r, c, nc: true }); continue; }
     const a = aggregate(c.id, state.metric, seeds, r.id);
     const f = isSuccess() ? flips(r.id, c.id, seeds) : null;  // only the outcome is tested; costs are described
-    cells.push({ r, c, v: a.v, lo: a.lo, hi: a.hi, n: a.n, f, sig: !!f && f.sig });
+    cells.push({ r, c, v: a.v, lo: a.lo, hi: a.hi, n: a.n, f, sig: !!f && f.sig, na: a.v === null });
   }
   const M = scale(), Mt0 = METRICS[state.metric];
   const lim = Mt0.pct ? "60" : `${Math.round(M)} px or more`;
@@ -138,15 +138,15 @@ function render() {
   // cells
   const sel = svg.selectAll("rect.pc").data(cells, (q) => `${q.r.id}|${q.c.id}`).join("rect").attr("class", "pc")
     .attr("x", (q) => X(q.c.id)).attr("y", (q) => Y(q.r.id)).attr("width", cs - 1).attr("height", cs - 1)
-    .attr("fill", (q) => (q.diag ? "#fff" : q.nc ? "url(#nc)" : col(q.v))).attr("stroke", (q) => (q.sig ? COLOR.ink : q.diag ? "#e3e3e8" : "none"))
-    .attr("stroke-width", (q) => (q.sig ? 1.6 : 1)).style("cursor", (q) => (q.diag || q.nc ? "default" : "pointer"));
+    .attr("fill", (q) => (q.diag ? "#fff" : q.nc ? "url(#nc)" : q.na ? "#fff" : col(q.v)))
+    .attr("stroke-width", (q) => (q.sig ? 1.6 : 1)).attr("stroke", (q) => (q.sig ? COLOR.ink : q.diag || q.na ? "#e3e3e8" : "none")).style("cursor", (q) => (q.diag || q.nc ? "default" : "pointer"));
   // the value itself, when the cells are big enough to hold it (e.g. with one latency chosen)
   const showNum = cs >= 22;
   svg.selectAll("text.pv").data(showNum ? cells.filter((q) => !q.diag && !q.nc) : [], (q) => `${q.r.id}|${q.c.id}`).join("text").attr("class", "pv")
     .attr("pointer-events", "none").attr("x", (q) => X(q.c.id) + (cs - 1) / 2).attr("y", (q) => Y(q.r.id) + (cs - 1) / 2 + 3.5)
     .attr("text-anchor", "middle").attr("font-size", Math.min(11, cs * 0.4)).attr("font-weight", (q) => (q.sig ? 700 : 400))
-    .attr("fill", (q) => (Math.abs(q.v) / M > 0.5 ? "#fff" : COLOR.ink))
-    .text((q) => { const k = Math.round(q.v * (Mt0.pct ? 100 : 1)); return k > 0 ? `+${k}` : k < 0 ? `−${-k}` : "0"; });
+    .attr("fill", (q) => (q.na ? COLOR.muted : Math.abs(q.v) / M > 0.5 ? "#fff" : COLOR.ink))
+    .text((q) => { if (q.na) return "n/a"; const k = Math.round(q.v * (Mt0.pct ? 100 : 1)); return k > 0 ? `+${k}` : k < 0 ? `−${-k}` : "0"; });
   sel.on("mousemove", (ev, q) => {
     if (q.diag) return;
     if (q.nc) {
@@ -154,6 +154,11 @@ function render() {
       return;
     }
     const Mt = METRICS[state.metric];
+    if (q.na) {
+      const who = [q.r.id, q.c.id].filter((id) => !defined(id, state.metric)).map(label).join(" and ");
+      showTip(ev, `<b>baseline</b> ${label(q.r.id)}<br><b>candidate</b> ${label(q.c.id)}<br><b>n/a</b> for ${who}: ${NA_JUMP}<br><span class="k">click = compare this pair in all views</span>`);
+      return;
+    }
     const rel = q.f;
     const better = q.v * sign() > 0;
     showTip(ev, `<b>baseline</b> ${label(q.r.id)}<br><b>candidate</b> ${label(q.c.id)}<br>
@@ -189,9 +194,10 @@ function ranking(x0, x1, top, bottom, on) {
   const rows = DATA.schedules.filter((q) => !q.replicate && q.latency === d).map((q) => {
     const runs = [q.schedule, ...reruns(q.schedule)].map((id) => aggregate(id, state.metric, null)?.v).filter((v) => v !== null && v !== undefined);
     return { id: q.schedule, s: q.strategy, h: q.horizon, runs, mean: d3.mean(runs) };
-  }).sort((a, b) => (up ? b.mean - a.mean : a.mean - b.mean));
+  }).sort((a, b) => (a.mean === undefined) - (b.mean === undefined) || (up ? b.mean - a.mean : a.mean - b.mean));
+  const has = (r) => r.runs.length > 0;
   const lw = 52, ax0 = x0 + lw, ax1 = x1 - 12;
-  const hi = up ? 1 : d3.max(rows.flatMap((r) => r.runs)) * 1.05 || 1;
+  const hi = up ? 1 : (d3.max(rows.flatMap((r) => r.runs)) || 1) * 1.05;
   const x = d3.scaleLinear().domain([0, hi]).range([ax0, ax1]);
   const rh = Math.max(13, Math.min(22, (bottom - top - 44) / Math.max(1, rows.length)));
   const y0 = top + 18;
@@ -212,13 +218,14 @@ function ranking(x0, x1, top, bottom, on) {
     .attr("font-weight", (r) => (r.id === state.ref || r.id === state.cand ? 800 : 400))
     .attr("fill", (r) => (r.id === state.cand ? "#9a6a00" : COLOR.ink))
     .text((r) => `${{ sync: "Sync", naive: "Naive", inpaint: "Inpaint" }[r.s]} h${r.h}`);
-  row.select(".span").attr("x1", (r) => x(d3.min(r.runs))).attr("x2", (r) => x(d3.max(r.runs))).attr("stroke", (r) => STRAT_COLOR[r.s]).attr("stroke-opacity", 0.45).attr("stroke-width", 2);
+  row.selectAll("text.na").data((r) => (has(r) ? [] : [r])).join("text").attr("class", "na axis-title").attr("x", ax0 + 16).attr("y", 3.5).attr("font-size", 9).text("n/a");
+  row.select(".span").attr("display", (r) => (has(r) ? null : "none")).attr("x1", (r) => x(d3.min(r.runs) ?? 0)).attr("x2", (r) => x(d3.max(r.runs))).attr("stroke", (r) => STRAT_COLOR[r.s]).attr("stroke-opacity", 0.45).attr("stroke-width", 2);
   row.select(".re").selectAll("circle").data((r) => r.runs.slice(1).map((v) => ({ v, s: r.s }))).join("circle")
     .attr("cx", (q) => x(q.v)).attr("r", 2.6).attr("fill", "#fff").attr("stroke", (q) => STRAT_COLOR[q.s]).attr("stroke-width", 1.1);
-  row.select(".mn").attr("x1", (r) => x(r.mean)).attr("x2", (r) => x(r.mean)).attr("y1", -5).attr("y2", 5).attr("stroke", COLOR.ink).attr("stroke-width", 1.4);
-  row.select(".r0").attr("transform", (r) => `translate(${x(r.runs[0])},0)`).attr("d", (r) => d3.symbol(STRAT_SYMBOL[r.s], 30)()).attr("fill", (r) => STRAT_COLOR[r.s]).attr("stroke", "#fff").attr("stroke-width", 0.8);
+  row.select(".mn").attr("display", (r) => (has(r) ? null : "none")).attr("x1", (r) => x(r.mean ?? 0)).attr("x2", (r) => x(r.mean)).attr("y1", -5).attr("y2", 5).attr("stroke", COLOR.ink).attr("stroke-width", 1.4);
+  row.select(".r0").attr("display", (r) => (has(r) ? null : "none")).attr("transform", (r) => `translate(${x(r.runs[0] ?? 0)},0)`).attr("d", (r) => d3.symbol(STRAT_SYMBOL[r.s], 30)()).attr("fill", (r) => STRAT_COLOR[r.s]).attr("stroke", "#fff").attr("stroke-width", 0.8);
   row.on("click", (ev, r) => { hideTip(); update({ cand: r.id }); })
-    .on("mousemove", (ev, r) => showTip(ev, `<b>${label(r.id)}</b><br><span class="k">${Mt.label}, all ${DATA.seeds.length} start states:</span><br>run 0 ${fmtMetric(state.metric, r.runs[0])}${r.runs.length > 1 ? ` · re-runs ${r.runs.slice(1).map((v) => fmtMetric(state.metric, v)).join(", ")} · mean ${fmtMetric(state.metric, r.mean)}` : ""}<br><span class="k">${comparable(state.ref, r.id) ? "click = use as candidate" : "not compared with the current baseline: click a cell in A to change both"}</span>`))
+    .on("mousemove", (ev, r) => showTip(ev, !has(r) ? `<b>${label(r.id)}</b><br><b>n/a</b>: ${NA_JUMP}` : `<b>${label(r.id)}</b><br><span class="k">${Mt.label}, all ${DATA.seeds.length} start states:</span><br>run 0 ${fmtMetric(state.metric, r.runs[0])}${r.runs.length > 1 ? ` · re-runs ${r.runs.slice(1).map((v) => fmtMetric(state.metric, v)).join(", ")} · mean ${fmtMetric(state.metric, r.mean)}` : ""}<br><span class="k">${comparable(state.ref, r.id) ? "click = use as candidate" : "not compared with the current baseline: click a cell in A to change both"}</span>`))
     .on("mouseleave", hideTip);
   const yb = y0 + rows.length * rh + 2;
   g.selectAll("g.rax").data([0]).join("g").attr("class", "axis rax").attr("transform", `translate(0,${yb})`)

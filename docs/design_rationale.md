@@ -18,6 +18,8 @@ Every strategy pays a different cost for inference latency *d*. The views are bu
 
 The header asks one question for A, B and C (*show*: Success · Idle · Outdated plan · Jump), so each cost can also be compared across schedules and start states. How much each cost matters depends on the task and the horizon: with *h* = 11 sync stands still only 27 % of the time and in PushT the strategies no longer differ beyond chance, while in Catch (the ball rolls on) sync at *d* = 4 stays clearly behind at every *h* (report, Findings 1–2).
 
+A jump needs a chunk switch at which the old chunk still had a planned next action. Async at *d* = 4, *h* = 11 executes every chunk to its last action (1 + 4 + 11 = 16), so it has none: its jump is stored as missing and every view says **n/a** (A's cell and ranking row, a note in B and C, a line in E's jump track) instead of drawing 0, which would read as "no jump". In Catch, a few other episodes end before any such switch and are missing for the same reason.
+
 ## Changes after the proposal (Nov 2026)
 | Change | Why |
 |---|---|

@@ -24,7 +24,7 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 TASKS = [("pusht", os.path.join(ROOT, "data", "runs"), os.path.join(ROOT, "src", "data")),
          ("catch", os.path.join(ROOT, "data", "runs_catch"), os.path.join(ROOT, "src", "data", "catch"))]
 
-# The interface shows a reduced grid (simpler to read): latency d in {0, 2, 4}, horizon h in {4, 8},
+# The interface shows a reduced grid (simpler to read): latency d in {0, 2, 4}, horizon h in {4, 8, 11},
 # the first 30 seeds (1000-1029, fixed before looking at outcomes), and for every schedule two plain
 # re-runs (_r1, _r2: the same schedule and start states, only the sampling noise of the policy differs).
 # The re-runs contribute their per-episode rows (how repeatable an outcome is); the replay shows run 0,
@@ -76,8 +76,10 @@ def episode_metrics(ep, j0):
         "ball_speed": ep["ball_speed"] if own else None,
         "n_inferences": len(C),
         "n_switches": len(seams),
-        "jump_mean": round(st.mean([x["gap"] for x in seams]), 2) if seams else 0.0,
-        "jump_max": round(max([x["gap"] for x in seams]), 2) if seams else 0.0,
+        # no hand-over with a planned next action (e.g. async d4 h11 executes the old chunk to its last
+        # action, j = 5..15): the jump is not defined, so it is stored as missing, not as 0
+        "jump_mean": round(st.mean([x["gap"] for x in seams]), 2) if seams else None,
+        "jump_max": round(max([x["gap"] for x in seams]), 2) if seams else None,
         "inner_step_mean": round(st.mean(inner), 2) if inner else 0.0,
         "staleness_mean": round(st.mean(ages), 3) if ages else 0.0,
         "idle_frac": round(sum(s["held"] for s in S) / len(S), 4),
@@ -133,7 +135,7 @@ def build(task, RAW, OUT):
                           "horizon": R["horizon"], "replicate": R.get("replicate", 0), "n": len(eps),
                           "success_rate": round(st.mean(r["success"] for r in eps), 4),
                           "coverage_mean": None if task == "catch" else round(st.mean(r["coverage_final"] for r in eps), 4),
-                          "jump_mean": round(st.mean(r["jump_mean"] for r in eps), 2),
+                          "jump_mean": (round(st.mean(J), 2) if (J := [r["jump_mean"] for r in eps if r["jump_mean"] is not None]) else None),
                           "staleness_mean": round(st.mean(r["staleness_mean"] for r in eps), 3),
                           "idle_frac_mean": round(st.mean(r["idle_frac"] for r in eps), 4),
                           "jerk_mean": round(st.mean(r["jerk_mean"] for r in eps), 2),

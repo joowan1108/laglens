@@ -190,6 +190,11 @@ export function aggregate(id, metric, seeds, ref) {
   }
   return meanCI(vals);
 }
+// false when every episode of the schedule lacks the metric (jump of async d4 h11, see util.NA_JUMP)
+export function defined(id, metric) {
+  const A = DATA.ep.get(id), key = METRIC_EP[metric] ?? metric;
+  return !!A && [...A.values()].some((r) => r[key] !== null && r[key] !== undefined);
+}
 const METRIC_EP = {
   success_rate: "success", idle_frac_mean: "idle_frac", think_motion_mean: "think_motion_mean", jump_mean: "jump_mean",
 };

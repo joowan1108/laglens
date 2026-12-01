@@ -26,6 +26,11 @@ export const METRICS = {
   jump_mean: { btn: "Jump", sub: "what naive async pays", label: "jump at a chunk switch (px, mean per switch)", ep: "jump_mean",
     note: "distance between the action the old chunk planned next and the first action of the new chunk, averaged over the chunk switches of an episode" },
 };
+// A jump needs a chunk switch at which the old chunk still had a planned next action. Async with
+// d + h = 15 (d4 h11) executes every chunk to its last action, so it has none: the jump is not
+// defined there (stored as missing, never as 0).
+export const NA_JUMP = "no jump can be measured: every chunk is executed to its last action, so at a switch the old chunk has no planned next action to compare with";
+
 // Task-specific wording and B's outcome attribute (PushT: coverage of the goal; Catch: distance to the ball).
 export function applyTask(task) {
   const m = METRICS.success_rate;
