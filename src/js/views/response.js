@@ -102,8 +102,8 @@ function render() {
   const Mt = METRICS[state.metric], what = isS() ? "success" : Mt.btn.toLowerCase();
   for (const p of pts) p.re = p.reAbs.map((v) => v - base);
   noteSel.html(state.brushed
-    ? `${isS() ? "Success" : Mt.btn} on the <b>${nStates(n)} selected in C</b>, black line = the baseline (Esc clears) · orange band = 95 % interval of the candidate's difference, not adjusted${isS() ? " · nothing filled: the selection was made from the outcomes" : ""}`
-    : `Lines = the pair's series · point = ${what}, mean of three runs; hollow = each run · orange band = ${isS() ? "plausible range of the candidate's difference to the black baseline (filled = it misses the line: unlikely to be chance)" : "95 % interval of the candidate's difference to the black baseline (costs: not tested, not adjusted)"} · grey point: d = 0 · click = candidate, shift-click = baseline${naIds.length ? ` · <b>n/a</b> for ${naIds.map(label).join(", ")} (no jump: every chunk runs to its end)` : ""}`);
+    ? `<b>${nStates(n)} selected in C</b> · band = 95 % interval, not adjusted · Esc clears`
+    : `${isS() ? "band = plausible range of the gap to the black baseline; filled = unlikely to be chance" : `${what}: band = 95 % interval, not tested`}${naIds.length ? ` · <b>n/a</b> for ${naIds.map(label).join(", ")} (no jump: every chunk runs to its end)` : ""}`);
   const { w, h } = measure();
   const m = { l: 54, r: 30, t: 10, b: 34 };  // room for absolute tick labels ("100 %") next to the axis title
   const x = d3.scaleLinear().domain([-0.45, LATENCIES[LATENCIES.length - 1] + 0.45]).range([m.l, w - m.r]);

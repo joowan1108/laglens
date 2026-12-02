@@ -203,7 +203,7 @@ function render() {
   const ytEnd = m.l + 4 + cg.select(".yt").node().getComputedTextLength() + 10;
   if (Math.abs((yc(thr) - 4) - (covTop - 8)) < 12) cg.select(".thrt").attr("x", Math.max(m.l + 4, ytEnd));
   svg.selectAll("text.xt").data([0]).join("text").attr("class", "xt axis-title").attr("x", w - m.r).attr("y", h - 2).attr("text-anchor", "end")
-    .text("time step t (10 Hz) · drag = select window · click = move cursor");
+    .text("time step t (10 Hz)");
   const covLine = d3.line().defined((d) => d[1] !== null).x((d) => x(d[0])).y((d) => yc(d[1]));
   cg.selectAll("path.cl").data(lanes, (d) => d.which).join("path").attr("class", "cl")
     .attr("d", (L) => covLine((ball ? L.e.dist : L.e.cov).map((v, i) => [i, v])))

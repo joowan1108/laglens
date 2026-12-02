@@ -118,11 +118,12 @@ function render() {
   const fr = rerunFlipText(state.ref), fc = rerunFlipText(state.cand), f1 = (v) => v;
   // the bands are run 0 (the run replayed in D and E); the test in A uses all three runs
   const T = nRe ? flips(state.ref, state.cand, null) : null;
-  const selNote = state.brushed ? ` · <b>${nStates(state.brushed.size)} selected</b> (the counts are over all ${DATA.seeds.length}; the others are dimmed; Esc clears)` : "";
-  d3.select("#seedNote").html(`run 0: <b>${cnt.get("gain") || 0} rescued</b>, <b>${cnt.get("loss") || 0} lost</b> of ${DATA.seeds.length} start states
-    ${nRe ? `· <b>${solid} of these ${flipsN.length} flips</b> come back in all ${nRe + 1} runs of both schedules; <b>≈</b> marks the others · a plain re-run alone flips ${f1(fr)} (baseline) and ${f1(fc)} (candidate) · <b>all ${T.nr} runs: ${T.better} better, ${T.worse} worse</b>${T.comparable ? (T.sig ? " (framed in A)" : " (not established)") : ""}` : ""}${selNote}`);
+  const selNote = state.brushed ? ` · <b>${nStates(state.brushed.size)} selected</b> (Esc clears)` : "";
+  d3.select("#seedNote").html(`run 0: <b>${cnt.get("gain") || 0} rescued</b>, <b>${cnt.get("loss") || 0} lost</b>
+    ${nRe ? `· <b>${solid} of ${flipsN.length} flips</b> come back in all ${nRe + 1} runs (≈ = not) · <b>all ${T.nr} runs: ${T.better} better, ${T.worse} worse</b>${T.comparable ? (T.sig ? " (framed in A)" : " (not established)") : ""}` : ""}${selNote}`)
+    .attr("title", nRe ? `a plain re-run alone flips ${f1(fr)} (baseline) and ${f1(fc)} (candidate) of ${DATA.seeds.length} start states` : null);
   const ck = costKey(), C = COSTS[ck], k = C.k;
-  ctrSel.select(".ctext").html(`row = start state · <span class="sw okb"></span><span class="sw okc"></span> success under baseline / candidate, empty = failure${nRe ? " · narrow = run again (click any cell to replay that run)" : ""} · right: what each run paid`);
+  ctrSel.select(".ctext").html(`<span class="sw okb"></span><span class="sw okc"></span> success (baseline / candidate)${nRe ? " · narrow = re-runs" : ""}`);
   ctrSel.select(".cseg").attr("title", BY_METRIC[state.metric] ? "follows the question in the header" : `with Success in the header, C shows a cost: by default ${COSTS[autoCost()].btn.toLowerCase()}, ${WHY[autoCost()]}`)
     .selectAll("button").classed("on", (d) => d === ck).property("disabled", () => !!BY_METRIC[state.metric]);
   const { w, h } = size(root.node());
@@ -208,7 +209,7 @@ function render() {
     .text(C.axis);
   svg.selectAll("text.dht").data([0]).join("text").attr("class", "dht").attr("x", dl).attr("y", 13).attr("font-size", 10.5).attr("font-weight", 700)
     .html(`<tspan fill="${COLOR.ref}">●</tspan> baseline → <tspan fill="${COLOR.cand}">●</tspan> candidate`);
-  svg.selectAll("text.dht2").data([0]).join("text").attr("class", "dht2 axis-title").attr("x", dl).attr("y", 26).attr("font-size", 9)
+  svg.selectAll("text.dht2").data([]).join("text")  // the axis title below names the cost.attr("class", "dht2 axis-title").attr("x", dl).attr("y", 26).attr("font-size", 9)
     .text(`${C.name}, in the same start state`);
   const naSide = [["baseline", state.ref], ["candidate", state.cand]].filter(([, id]) => !defined(id, k)).map(([w_]) => w_);
   svg.selectAll("text.dna").data(naSide.length ? [0] : []).join("text").attr("class", "dna axis-title").attr("x", dr).attr("y", 13).attr("text-anchor", "end")

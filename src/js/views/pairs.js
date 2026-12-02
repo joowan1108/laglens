@@ -110,10 +110,12 @@ function render() {
   const away = cur ? "" : `<span class="moved">${lr > 0 && lc > 0 && lr !== lc
     ? `the compared pair spans two latencies (${label(state.ref)} → ${label(state.cand)}): A shows one latency at a time, B shows the pair`
     : `the compared pair is at d = ${pd}; A shows d = ${D}: choose d = ${pd} above to see its cell`}</span> · `;
+  // only what the reader needs now: notices, a selection, and what purple means when a cost is shown
+  // (how to read a cell is in the guide and the cell tooltips)
   noteSel.html(away + (state.blocked ? `<span class="moved">${state.blocked}</span> · ` : "") + (flipped ? `<span class="moved">the pair is swapped: its cell shows ${label(state.cand)} − ${label(state.ref)}, the other way round</span> · ` : "") + (seeds
-    ? `Cell = ${isSuccess() ? "success" : Mt0.btn.toLowerCase()} difference (all three runs) on the <b>${nStates(seeds.size)} selected in C</b> · <b>no frames</b>: the selection was made from these outcomes, so testing it again would be circular (Esc clears)`
-    : `${isSuccess() ? `Cell = candidate's success minus the baseline's on the same ${DATA.seeds.length} start states, all three runs of each`
-      : `Cell = how much less (purple) or more (grey) the candidate pays: <b>${Mt0.label}</b> · no frames: costs are not tested${state.metric === "jump_mean" && cells.some((q) => q.na) ? ` · <b>n/a</b>: ${NA_JUMP}` : ""}`} · <b>click a cell</b> to compare`));
+    ? `<b>${nStates(seeds.size)} selected in C</b> · no frames (chosen by outcome) · Esc clears`
+    : isSuccess() ? ""
+      : `purple = the candidate pays less (<b>${Mt0.label}</b>) · no frames: costs are not tested${state.metric === "jump_mean" && cells.some((q) => q.na) ? ` · <b>n/a</b>: ${NA_JUMP}` : ""}`).replace(/ · $/, ""));
   const { w, h } = size(root.node());
   svg.attr("width", w).attr("height", h);
 
