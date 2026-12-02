@@ -401,6 +401,15 @@ with sync_playwright() as p:
     pg.goto(u); pg.wait_for_function("window.LagLens && document.querySelectorAll('#timeline svg .bars rect').length > 5", timeout=30000)
     ok("reloading that address restores the view", S("seed") == 1012 and S("metric") == "jump_mean" and S("run") == 2
        and pg.evaluate("[...window.LagLens.state.brushed].sort().join()") == "1001,1003")
+    # choosing a pair opens D and E on a start state that shows the pair's difference
+    pg.goto(f"http://127.0.0.1:{port}/index.html?noguide&ref=naive_d4_h4&cand=inpaint_d4_h4&seed=1005")
+    pg.wait_for_function("window.LagLens && document.querySelectorAll('#timeline svg .bars rect').length > 5", timeout=30000)
+    pg.evaluate("window.LagLens.update({ref: 'sync_d4_h4', cand: 'inpaint_d4_h4'})"); pg.wait_for_timeout(500)
+    sd = S("seed")
+    oc = pg.evaluate(f"[window.LagLens.DATA.ep.get('sync_d4_h4').get({sd}).success, window.LagLens.DATA.ep.get('inpaint_d4_h4').get({sd}).success]")
+    ok("a new pair whose candidate is better opens on a start state the candidate wins (run 0)", oc == [0, 1] and S("run") == 0)
+    pg.evaluate("window.LagLens.update({ref: 'inpaint_d4_h4', cand: 'sync_d4_h4'})"); pg.wait_for_timeout(300)
+    ok("⇄ swap keeps the start state", S("seed") == sd)
     # a click inside E's brushed window moves the cursor there and keeps the window
     pg.goto(f"http://127.0.0.1:{port}/index.html?noguide&ref=naive_d4_h4&cand=inpaint_d4_h4&seed=1018&t=194&win=194,224")
     pg.wait_for_function("window.LagLens && document.querySelectorAll('#timeline svg .bars rect').length > 5", timeout=30000)

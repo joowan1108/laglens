@@ -1,5 +1,5 @@
 import { state, update, bus, DEFAULTS, guards } from "./state.js";
-import { DATA, TASKS, loadBase, loadRun, comparable, atLatency, whyNot, STRAT_SHORT } from "./data.js";
+import { DATA, TASKS, loadBase, loadRun, comparable, atLatency, whyNot, STRAT_SHORT, outcomes } from "./data.js";
 import { METRICS, STRAT_COLOR, STRAT_GLYPH, COLOR } from "./util.js";
 import { initResponse, resizeResponse } from "./views/response.js";
 import { initPairs, resizePairs, adjustedInterval, flips } from "./views/pairs.js";
@@ -10,11 +10,17 @@ import { initTimeline, resizeTimeline } from "./views/timeline.js";
 // The replay opens on a seed that flips between baseline and candidate, in the more common direction
 // (e.g. sync ✗ → async ✓ when the candidate mostly rescues seeds), so the first episode shown tells
 // the main story of the pair instead of one where both runs end alike.
+// The start state D and E open on for a pair: one that flips in the direction of the pair's overall
+// difference (all three runs), so a pair where the candidate is better opens on a start state the
+// candidate wins, and one that repeats in every run if there is one.
 function firstFlip(ref, cand) {
-  const R = DATA.ep.get(ref), C = DATA.ep.get(cand);
-  const loss = DATA.seeds.filter((s) => R.get(s).success === 1 && C.get(s).success === 0);
-  const gain = DATA.seeds.filter((s) => R.get(s).success === 0 && C.get(s).success === 1);
-  return (gain.length > loss.length ? gain : loss)[0] ?? gain[0] ?? DATA.seeds[0];
+  const mean = (id) => d3.mean(DATA.seeds, (s) => d3.mean(outcomes(id, s)));
+  const better = mean(cand) >= mean(ref);
+  const [w, l] = better ? [cand, ref] : [ref, cand];  // the side that wins the flip, the side that loses it
+  const flips = DATA.seeds.filter((s) => DATA.ep.get(w).get(s)?.success === 1 && DATA.ep.get(l).get(s)?.success === 0);
+  const always = flips.filter((s) => outcomes(w, s).every((v) => v === 1) && outcomes(l, s).every((v) => v === 0));
+  const any = DATA.seeds.filter((s) => DATA.ep.get(ref).get(s)?.success !== DATA.ep.get(cand).get(s)?.success);
+  return always[0] ?? flips[0] ?? any[0] ?? DATA.seeds[0];
 }
 
 // Only comparable pairs can be chosen (data.comparable). A choice that would make the pair not
@@ -88,6 +94,15 @@ function followLatency(patch, st) {
   return patch;
 }
 guards.push(followLatency);
+// choosing another pair (a cell, a ranking row, a point in B) opens D and E on a start state that
+// shows the pair's difference; a swap keeps the start state (same two schedules)
+function pairStartState(patch, st) {
+  if (!("ref" in patch) && !("cand" in patch) || "seed" in patch) return patch;
+  const ref = patch.ref ?? st.ref, cand = patch.cand ?? st.cand;
+  if ((ref === st.ref && cand === st.cand) || (ref === st.cand && cand === st.ref)) return patch;
+  return { ...patch, seed: firstFlip(ref, cand), run: 0, win: null, t: 0 };
+}
+guards.push(pairStartState);
 
 
 // Switching the task reloads both data tables; the same schedule ids exist in both tasks, so the

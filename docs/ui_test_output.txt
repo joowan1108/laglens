@@ -28,7 +28,7 @@ PASS  B puts the baseline chosen in A on the zero line
 PASS  a latency-cost cell sets the lower latency as baseline, and B's values change with it
 PASS  the plausible range agrees with the frames for all 102 compared pairs (it misses 0 exactly when the pair is framed)
 PASS  B marks the candidate's distance to the baseline, with its 95 % interval as a band
-rendered marks: {'#response g.pm': 5, '#seedtable rect.c': 60, '#seedtable g.db, #seedtable text.dconst': 30, '#workspace g.wp': 2, '#pairs rect.pc': 45, '#timeline .bars rect': 37, '#timeline .think rect': 37}
+rendered marks: {'#response g.pm': 5, '#seedtable rect.c': 60, '#seedtable g.db, #seedtable text.dconst': 30, '#workspace g.wp': 2, '#pairs rect.pc': 45, '#timeline .bars rect': 53, '#timeline .think rect': 53}
 PASS  all five views rendered (A matrix, B curves, C cells + dumbbells, D board, E tracks)
 PASS  B click sets candidate
 PASS  B shift-click sets reference
@@ -115,6 +115,8 @@ PASS  task switch back to PushT (T-goal and T-block again, no ball)
 PASS  URL ?task=catch opens the Catch data
 PASS  the address bar follows the state (task, pair, show, start state, run, selection)
 PASS  reloading that address restores the view
+PASS  a new pair whose candidate is better opens on a start state the candidate wins (run 0)
+PASS  ⇄ swap keeps the start state
 PASS  a click inside E's window moves the cursor there and keeps the window
 console errors/warnings: 0
 RESULT: PASS
