@@ -47,7 +47,7 @@
   &nbsp;·&nbsp; <b>Source:</b> <code>src/</code> (run locally: <code>python3 -m http.server 8000 --directory src</code>)</div>
 <div class="abs">
   A robot policy plans a <b>chunk</b> of 16 actions from one camera picture and executes the first <i>h</i> of them (<b>horizon</b>). The plan is ready only <i>d</i> × 100 ms after the picture (<b>latency</b>), so the robot either <b>waits</b> (sync) or keeps moving on the old plan and switches when the new one arrives (<b>async</b>: naive, or inpaint, which makes the new plan continue the old one).
-  Labs typically choose a strategy and <i>h</i> from success rates alone. <b>LagLens</b> compares {{N_SCHED}} such schedules on the same {{N_SEEDS}} start states, three runs each, in two tasks, and links five d3.js views from “which schedule is better at my latency, beyond chance?” down to “which chunk switch broke this episode?”.
+  In practice, the strategy and <i>h</i> are usually chosen from success rates alone. <b>LagLens</b> compares {{N_SCHED}} such schedules on the same {{N_SEEDS}} start states, three runs each, in two tasks, and links five d3.js views from “which schedule is better at my latency, beyond chance?” down to “which chunk switch broke this episode?”.
   We find that where the world moves, <b>waiting</b> costs sync up to {{C_W4_MAXABS}} points at 400 ms, while naive async loses far less; that in PushT the strategies differ detectably <b>only at a short horizon</b>, where async gains by <b>skipping the plan's first actions</b> (a check run reproduces the gain without latency); and that naive's failing start states come with larger jumps.
 </div>
 
