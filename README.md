@@ -1,4 +1,4 @@
-# Comparing and Diagnosing Robot Execution Strategies Under Inference Latency
+# ChunkScope
 
 **Seeing what a robot actually executes when its policy thinks too slowly.**
 A d3.js visual analytics tool for action-chunk execution under inference latency
