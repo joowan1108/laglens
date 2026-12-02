@@ -42,12 +42,12 @@
 </head>
 <body>
 
-<h1>LagLens: Seeing What a Robot Actually Executes When Its Policy Thinks Too Slowly</h1>
+<h1>LagLens: Comparing and Diagnosing Robot Execution Strategies Under Inference Latency</h1>
 <div class="meta"><b>Interface:</b> LagLens &nbsp;·&nbsp; <b>Theme:</b> VIS + AI &nbsp;·&nbsp; <b>Live demo:</b> <a href="https://joowan1108.github.io/laglens/">https://joowan1108.github.io/laglens/</a>
   &nbsp;·&nbsp; <b>Source:</b> <code>src/</code> (run locally: <code>python3 -m http.server 8000 --directory src</code>)</div>
 <div class="abs">
   A robot policy plans a <b>chunk</b> of 16 actions from one camera picture and executes the first <i>h</i> of them (<b>horizon</b>). The plan is ready only <i>d</i> × 100 ms after the picture (<b>latency</b>), so the robot either <b>waits</b> (sync) or keeps moving on the old plan and switches when the new one arrives (<b>async</b>: naive, or inpaint, which makes the new plan continue the old one).
-  Labs choose a strategy and <i>h</i> from success rates alone. <b>LagLens</b> compares {{N_SCHED}} such schedules on the same {{N_SEEDS}} start states, three runs each, in two tasks, and links five d3.js views from “which schedule is better at my latency, beyond chance?” down to “which chunk switch broke this episode?”.
+  Labs typically choose a strategy and <i>h</i> from success rates alone. <b>LagLens</b> compares {{N_SCHED}} such schedules on the same {{N_SEEDS}} start states, three runs each, in two tasks, and links five d3.js views from “which schedule is better at my latency, beyond chance?” down to “which chunk switch broke this episode?”.
   We find that where the world moves, <b>waiting</b> costs sync up to {{C_W4_MAXABS}} points at 400 ms, while naive async loses far less; that in PushT the strategies differ detectably <b>only at a short horizon</b>, where async gains by <b>skipping the plan's first actions</b> (a check run reproduces the gain without latency); and that naive's failing start states come with larger jumps.
 </div>
 
@@ -75,13 +75,14 @@
 <div class="cols">
   <div class="persona"><img src="../slides/assets/persona_primary.jpg"><div>
     <div class="n">Mara Jensen <span class="small" style="font-weight:400">· primary · 28 · PhD student, robot learning lab, Copenhagen</span></div>
-    <p><b>Goal:</b> her vision-language-action policy needs ≈ 400 ms per chunk; she must choose strategy and <i>h</i>, and explain <i>why</i> episodes fail.</p>
+    <p><b>Goals / needs:</b> her vision-language-action policy needs ≈ 400 ms per chunk; she must choose strategy and <i>h</i>, and explain <i>why</i> episodes fail. She needs evidence tied to the chunks a failed episode executed.</p>
     <p><b>Pain:</b> only success tables and videos; cannot tell waiting, outdated plans, jumps and chance apart.</p></div></div>
   <div class="persona"><img src="../slides/assets/persona_secondary.jpg"><div>
     <div class="n">Arjun Mehta <span class="small" style="font-weight:400">· secondary · 37 · ML platform engineer, Seoul</span></div>
-    <p><b>Goal:</b> his serving stack delivers every plan 200 ms after its picture; he must set one default strategy and <i>h</i> for customers whose robots handle still objects or moving ones.</p>
-    <p><b>Pain:</b> curves from other robots; no idea whether a difference is real or luck. <b>Difference:</b> systems vs. policy expert; a ranking (T1) vs. episodes (T2–T4).</p></div></div>
+    <p><b>Goals / needs:</b> his serving stack delivers every plan 200 ms after its picture; he must set one default strategy and <i>h</i> for customers whose robots handle still objects or moving ones. He needs a ranking that says which differences are real.</p>
+    <p><b>Pain:</b> curves from other robots; no idea whether a difference is real or luck.</p></div></div>
 </div>
+<p class="small"><b>Difference:</b> Mara is a policy expert who must explain failures, so she goes from the ranking (T1) down to episodes and chunks (T2–T4); Arjun is a systems engineer who needs one robust default, so he mainly reads the ranking and the plausible ranges (T1), for still and moving targets.</p>
 
 <h2>3 · Why: Task Abstraction</h2>
 <table>
@@ -115,7 +116,7 @@
 </figure>
 
 <h2>6 · Implementation</h2>
-<p><code>src/</code>: ES modules + <b>d3.js v7 only</b>; one shared state with a <code>d3.dispatch</code> bus links the views; replay logs load lazily per schedule; URL parameters reproduce every figure. In the repository (<a href="https://github.com/joowan1108/laglens">github.com/joowan1108/laglens</a>), <code>scripts/</code> generate the rollouts, derive the metrics and fill every number in this report from the data. <code>scripts/ui_test.py</code> runs {{N_UI_CHECKS}} checks in a headless browser (all pass) and recomputes A's frames independently.</p>
+<p><code>src/</code>: ES modules + <b>d3.js v7 only</b>; one shared state with a <code>d3.dispatch</code> bus links the views; replay logs load lazily per schedule; URL parameters reproduce every figure. In the repository (<a href="https://github.com/joowan1108/laglens">github.com/joowan1108/laglens</a>), <code>scripts/</code> generate the rollouts, derive the metrics and fill every number in this report from the data. <code>scripts/ui_test.py</code> runs {{N_UI_CHECKS}} checks in a headless browser (all pass) and recomputes A's frames independently. The statistics run in the browser: the exact sign-flip test per pair, the Benjamini–Hochberg adjustment over all {{P_NCMP}} compared pairs and the adjusted plausible ranges; brushing start states in C recomputes A and B on that selection, without frames (testing outcomes picked by hand would be circular).</p>
 
 <h2>7 · Case Study: Mara chooses a schedule for 400 ms</h2>
 <p>Mara opens LagLens on PushT at <i>d</i> = 4 (her latency), then switches the task to Catch to see whether the answer holds in a moving world. Differences are in percentage points of success over 30 start states × 3 runs, as A and B show them.</p>
@@ -141,7 +142,7 @@
     <figure><img src="fig_f4_shift.png"><figcaption><b>Figure 7.</b> C, PushT, naive d4 h4 → inpaint d4 h4, <i>show</i> = Jump: start states that naive fails (top band) tend to have its longest jumps.</figcaption></figure>
   </div>
 </div>
-<p><b>Outcome.</b> At 400 ms with <i>h</i> = 4, Mara must use inpaint ({{P_M_INPAINT_4}} % vs. {{P_M_SYNC_4}} % for sync); from <i>h</i> = 8 on, no strategy is detectably better in PushT (differences up to {{P_SAME8_MAXD}} points remain possible), and for moving targets she avoids sync. Arjun sets A to <i>d</i> = 2: in Catch the ranking marks all {{C_TIE2}} async schedules as not distinguishable from the best and all sync schedules as worse; in PushT {{P_TIE2}} schedules tie with the best. <b>Naive async with <i>h</i> = 8</b> is never framed below the best in either task, at 200 or at 400 ms: its mean gap to the best is {{N8_GAP_MIN}}–{{N8_GAP_MAX}} points. A tie is not proof of equality: the plausible ranges allow a loss of up to {{N8_LO}} points, a margin he keeps as the known risk.</p>
+<p><b>Outcome.</b> At 400 ms with <i>h</i> = 4, Mara should use inpaint ({{P_M_INPAINT_4}} % vs. {{P_M_SYNC_4}} % for sync); from <i>h</i> = 8 on, no strategy is detectably better in PushT (differences up to {{P_SAME8_MAXD}} points remain possible), and for moving targets she avoids sync. Arjun sets A to <i>d</i> = 2: in Catch the ranking marks all {{C_TIE2}} async schedules as not distinguishable from the best and all sync schedules as worse; in PushT {{P_TIE2}} schedules tie with the best. <b>Naive async with <i>h</i> = 8</b> is never framed below the best in either task, at 200 or at 400 ms: its mean gap to the best is {{N8_GAP_MIN}}–{{N8_GAP_MAX}} points. A tie is not proof of equality: the plausible ranges allow a loss of up to {{N8_LO}} points, a margin he keeps as the known risk.</p>
 
 <h2>Limitations and Related Work</h2>
 <p class="small">Simulation only, one policy per task (PushT with a 10-step sampler), constant latency in 100 ms steps, and 30 start states; no user study yet. RL visual analytics (DQNViz, DRLViz, Dynamics Explorer) inspect one agent's training or internals, and robot log viewers replay single runs. LagLens combines a tested, paired comparison of execution schedules of one policy with a replay of the chunks behind each difference.</p>
