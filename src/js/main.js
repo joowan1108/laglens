@@ -158,8 +158,8 @@ function initPairChip() {
   bus.on("change.pairchip", (keys) => { if (["ref", "cand", "task"].some((k) => keys.has(k))) draw(); });
 }
 
-// First-visit guide as a short tour: one step per part of the interface, the part it explains is
-// highlighted and the card sits next to it. "? Guide" reopens it; Esc or Skip closes it.
+// Guide as a short tour: one step per part of the interface, the part it explains is
+// highlighted and the card sits next to it. "? Guide" opens it; Esc or Skip closes it.
 const TOUR = [
   { t: "What ChunkScope compares", body: `A robot policy plans 16 moves at a time (a <b>chunk</b>) from one camera picture. The plan is ready only <i>d</i> × 100 ms later (<b>latency</b>); the robot executes its first <i>h</i> moves (<b>horizon</b>), then switches to the next plan.
       <ul><li><span class="tS">Sync</span> waits while the policy thinks.</li><li><span class="tN">Naive async</span> keeps moving on the old plan and switches abruptly.</li><li><span class="tI">Inpaint async</span> keeps moving and makes the new plan continue the old one.</li></ul>
@@ -209,10 +209,7 @@ function initGuide() {
   document.getElementById("guideBack").onclick = () => { if (k > 0) { k--; place(); } };
   document.getElementById("helpBtn").onclick = open;
   window.addEventListener("resize", () => { if (!g.hidden) place(); });
-  let seen = false;
-  try { seen = localStorage.getItem("laglens-guide") === "1"; } catch (e) { /* storage unavailable */ }
-  const params = new URLSearchParams(location.search);
-  if (!seen && !params.has("noguide")) open();
+  // the tour no longer opens by itself; "? Guide" opens it on demand
 }
 
 function initKeys() {

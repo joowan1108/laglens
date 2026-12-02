@@ -97,7 +97,7 @@ Channel rankings follow Munzner [1] (based on Cleveland & McGill [2] and Heer & 
   - baseline vs candidate: ≥ 48 for every deficiency.
   - candidate vs naive: 13–17. These two only meet in A and B, where the candidate is additionally marked by a labelled ring.
 - **Interaction set**, after Heer & Shneiderman's taxonomy [15]: *select* (a cell, a ranking row, a point, a start state), *filter* (latency filter; start-state brush → A, B), *navigate* (time brush, play), *coordinate* (one shared state; every view listens), *record* (URL parameters reproduce any state).
-- **Self-explaining encodings.** Every term is defined where it is encoded (one-line keys and tooltips); a seven-step tour (first visit, or "? Guide") highlights one view at a time and defines chunk, *d*, *h*, the strategies and how to read each view; the header names the compared pair with its role colour (C–E) and strategy symbol (A–B), so the two colourings stay linked. [15][18]
+- **Self-explaining encodings.** Every term is defined where it is encoded (one-line keys and tooltips); a seven-step tour (opened from "? Guide", not automatically) highlights one view at a time and defines chunk, *d*, *h*, the strategies and how to read each view; the header names the compared pair with its role colour (C–E) and strategy symbol (A–B), so the two colourings stay linked. [15][18]
 - **Few controls.** The header has only the task and the question; everything else is direct manipulation (click, shift-click, brush, hover).
 
 ## References

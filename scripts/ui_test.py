@@ -77,7 +77,9 @@ with sync_playwright() as p:
     pg.wait_for_function("window.LagLens && document.querySelectorAll('#timeline svg .bars rect').length > 5", timeout=30000)
     S = lambda k: pg.evaluate(f"window.LagLens.state[{k!r}]")
 
-    ok("guide shown on first visit", pg.is_visible("#guide"))
+    ok("guide does not open by itself", not pg.is_visible("#guide"))
+    pg.click("#helpBtn")
+    ok("? Guide opens the tour", pg.is_visible("#guide"))
     steps = 1
     while pg.inner_text("#guideNext") != "Start exploring" and steps < 20:
         pg.click("#guideNext"); steps += 1

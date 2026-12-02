@@ -1,4 +1,5 @@
-PASS  guide shown on first visit
+PASS  guide does not open by itself
+PASS  ? Guide opens the tour
 PASS  guide is a step-by-step tour that highlights each view (7 steps)
 PASS  guide closes
 PASS  the header names the compared pair with role and strategy

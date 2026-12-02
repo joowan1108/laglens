@@ -16,7 +16,7 @@ python3 -m http.server 8000 --directory src     # then open http://localhost:800
 Useful URL parameters (reproduce a case-study view exactly):
 `?task=catch&ref=sync_d4_h4&cand=inpaint_d4_h4&seed=1010&t=20&win=10,40&show=jump_mean&d=4&sel=1001,1002`
 (`show` is one of `success_rate`, `idle_frac_mean`, `think_motion_mean`, `jump_mean`; `d` is `2`, `4` or `all` (A's latency filter, default 4);
-`noguide` hides the first-visit guide; `sel` pre-selects start states).
+`sel` pre-selects start states; the guide opens only from **? Guide**, and the old `noguide` flag is ignored).
 
 Controls: the header switches the task (PushT · Catch the ball) and asks one question for A, B and C (*show*: Success · Idle = what sync pays · Outdated plan = robot motion while a plan is computed (what async pays) · Jump = what naive async pays). The compared pair is chosen only in A (a cell, or a row of the ranking strip) and B; everything else is direct manipulation.
 
