@@ -409,6 +409,12 @@ with sync_playwright() as p:
         if pg.locator("#guide").is_hidden(): break
         pg.click("#guideNext"); pg.wait_for_timeout(120)
     ok("closing the guide scrolls the page back to where it was", pg.evaluate("scrollY") == 0 and pg.locator("#guide").is_hidden())
+    # laptop layout: header, D and E stay on screen while C is scrolled into view and a row is clicked
+    pg.locator("#pC").scroll_into_view_if_needed(); pg.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)"); pg.wait_for_timeout(300)
+    row = pg.locator("#seedtable rect.c").nth(5); row.click(); pg.wait_for_timeout(400)
+    box = lambda sel: pg.evaluate(f"(() => {{ const r = document.querySelector('{sel}').getBoundingClientRect(); return [r.top, r.bottom]; }})()")
+    ok("1366×768, scrolled to C: the header, D and E are all inside the window",
+       pg.evaluate("scrollY") > 400 and box("#topbar")[0] == 0 and all(0 <= box(s)[0] and box(s)[1] <= 768 for s in ("#pD", "#pE")))
     pg.set_viewport_size({"width": 1600, "height": 940})
     # choosing a pair opens D and E on a start state that shows the pair's difference
     pg.goto(f"http://127.0.0.1:{port}/index.html?noguide&ref=naive_d4_h4&cand=inpaint_d4_h4&seed=1005")

@@ -150,8 +150,8 @@ function render() {
   const hd = [
     { k: "t1", x: bx.tri, y: 12, t: `at d = ${D} (${D * 100} ms): which strategy and h?`, w: 8 * cs + 2 * gapS + gapB - 6 },
     { k: "t2", x: bx.tri, y: 26, t: "baseline (column)", w: 8 * cs + 2 * gapS + gapB - 6, axis: true },
-    { k: "v1", x: bx.vs0 + cs / 2, y: 12, t: "vs. no latency", w: cs + 2 * gapB - 4, mid: true },
-    { k: "v2", x: bx.vs0 + cs / 2, y: 26, t: "base: sync d0", w: cs + 2 * gapB - 4, mid: true, muted: true },
+    { k: "v1", x: bx.vs0 + cs / 2, y: 12, t: "vs. no latency", w: cs + gapB, mid: true },  // ends gapB / 2 before the ranking header
+    { k: "v2", x: bx.vs0 + cs / 2, y: 26, t: "base: sync d0", w: cs + gapB, mid: true, muted: true },
   ];
   svg.selectAll("text.hd").data(hd, (q) => q.k).join("text").attr("class", "hd").attr("x", (q) => q.x).attr("y", (q) => q.y)
     .attr("text-anchor", (q) => (q.mid ? "middle" : "start")).style("font-size", "10px").attr("font-weight", (q) => (q.muted ? 600 : 800))

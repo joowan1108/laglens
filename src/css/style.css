@@ -169,5 +169,9 @@ svg text { -webkit-user-select: none; user-select: none; }
   #rowTop { flex-direction: column; flex: 62 1 0; }
   #pA { flex: 58 1 0; } #pB { flex: 42 1 0; }
   #pC { flex: 38 1 0; }
+  /* the header, D and E stay on screen while the left column scrolls, so a click in A, B or C shows its replay at once */
+  body { height: auto; }  /* a 100 % body would end the sticky header after one screen */
+  #topbar { position: sticky; top: 0; z-index: 15; }  /* task and show stay reachable while scrolling */
+  #colR { position: sticky; top: 58px; height: calc(100vh - 68px); align-self: start; }
 }
 .plg .howsure { cursor: help; color: var(--ink); font-weight: 600; text-decoration: underline dotted; }
