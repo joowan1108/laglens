@@ -501,6 +501,9 @@ def report_tokens():
 def main():
     tok = tokens()
     tok.update(report_tokens())
+    rows_r = list(csv.DictReader(open(ROOT / "src" / "data" / "catch" / "episodes.csv")))
+    sp = [float(r["ball_speed"]) for r in rows_r]
+    tok["BSPD_RANGE"] = f"{min(sp):.1f}–{max(sp):.1f}"
     tok["N_UI_CHECKS"] = sum(1 for l in (ROOT / "docs" / "ui_test_output.txt").read_text().splitlines() if l.startswith("PASS"))
     html = (ROOT / "report" / "report.template.html").read_text()
     for k, v in tok.items():

@@ -1,12 +1,11 @@
-// View B: latency response relative to the baseline chosen in A, in one plot so that baseline and
-// candidate are always in the same frame: x = inference latency d (true spacing, 100 ms per step),
-// the two series (strategy × horizon) that hold the baseline and the candidate are drawn as lines
-// (hue + shape = strategy, solid = h 4, dashed = h 8, dash-dot = h 11); the other schedules are faint points. y = each schedule's success minus the baseline's on the same start states (paired), so
-// 0 is the baseline and choosing another baseline in A moves the zero line and re-tests every point.
-// The scale spans exactly 0–100 % success, so the curve shapes read as absolute latency response.
-// The symbol = mean of the schedule's three runs (as in A); small hollow marks = each of the three runs,
-// joined by a thin line: the spread that chance alone produces. Filled = unlikely to be chance (the
-// three-run test of A, FDR 5 %).
+// View B: latency response of the compared pair, in one plot so that baseline and candidate are
+// always in the same frame: x = inference latency d (true spacing, 100 ms per step); only the two
+// series (strategy × horizon) that hold the baseline and the candidate are drawn, as lines (hue + shape
+// = strategy, solid = h 4, dashed = h 8, dash-dot = h 11), black for the baseline's series.
+// y = the absolute value of the chosen question (success 0–100 %, or a cost from 0), so the curve
+// shapes read as absolute latency response. The symbol = mean of the schedule's three runs (as in A);
+// small hollow marks = each of the three runs. The orange band = the candidate's plausible range
+// against the baseline (A's test inverted, adjusted for all compared pairs); ★ = a check run (PushT).
 import { state, update, bus } from "../state.js";
 import { DATA, STRATEGIES, STRAT_LABEL, STRAT_SHORT, LATENCIES, HORIZONS, label, aggregate, aggregateRuns, missingReason, reruns, whyNot, defined } from "../data.js";
 import { COLOR, STRAT_COLOR, STRAT_SYMBOL, METRICS, fmtMetric, showTip, hideTip, size, NA_JUMP, nStates } from "../util.js";
