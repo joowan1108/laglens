@@ -504,6 +504,10 @@ def main():
     rows_r = list(csv.DictReader(open(ROOT / "src" / "data" / "catch" / "episodes.csv")))
     sp = [float(r["ball_speed"]) for r in rows_r]
     tok["BSPD_RANGE"] = f"{min(sp):.1f}–{max(sp):.1f}"
+    tok["N_ATTR_ALL"] = int(tok["N_ATTR"]) + 1  # the CSV columns plus the task (one file per task)
+    w0, w1 = json.loads((ROOT / "report" / "shots.json").read_text())["fig_f3_replay.png"].split("win=")[1].split("&")[0].split(",")
+    tok["F3_W0"], tok["F3_W1"] = int(w0), int(w1)
+    assert tok["F3_W0"] <= int(tok["F3_T0"]) and int(tok["F3_T1"]) <= tok["F3_W1"], "Fig. 6's window holds the switches"
     tok["N_UI_CHECKS"] = sum(1 for l in (ROOT / "docs" / "ui_test_output.txt").read_text().splitlines() if l.startswith("PASS"))
     html = (ROOT / "report" / "report.template.html").read_text()
     for k, v in tok.items():

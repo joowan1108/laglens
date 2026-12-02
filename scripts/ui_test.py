@@ -392,6 +392,15 @@ with sync_playwright() as p:
     pg.goto(f"http://127.0.0.1:{port}/index.html?noguide&task=catch&ref=sync_d4_h4&cand=inpaint_d4_h4")
     pg.wait_for_function("window.LagLens && document.querySelectorAll('#timeline svg .bars rect').length > 5", timeout=30000)
     ok("URL ?task=catch opens the Catch data", pg.evaluate("window.LagLens.DATA.task") == "catch")
+    # the address bar follows the state, and reloading it restores the same view
+    pg.evaluate("window.LagLens.update({seed: 1012, metric: 'jump_mean', run: 2, brushed: new Set([1003, 1001])})")
+    pg.wait_for_timeout(700)
+    u = pg.url
+    ok("the address bar follows the state (task, pair, show, start state, run, selection)",
+       all(x in u for x in ("task=catch", "ref=sync_d4_h4", "cand=inpaint_d4_h4", "show=jump_mean", "seed=1012", "run=2", "sel=1001,1003")))
+    pg.goto(u); pg.wait_for_function("window.LagLens && document.querySelectorAll('#timeline svg .bars rect').length > 5", timeout=30000)
+    ok("reloading that address restores the view", S("seed") == 1012 and S("metric") == "jump_mean" and S("run") == 2
+       and pg.evaluate("[...window.LagLens.state.brushed].sort().join()") == "1001,1003")
     b.close()
 srv.shutdown()
 

@@ -30,7 +30,7 @@ SHOTS = [
     ("fig_f1_response.png", "ref=sync_d0_h8&cand=inpaint_d4_h8", ["#pB"], None),
     ("fig_catch_pairs.png", "task=catch&ref=sync_d0_h4&cand=naive_d4_h4", ["#pB"], None),
     ("fig_f5_catch.png", "task=catch&ref=sync_d4_h4&cand=inpaint_d4_h4&seed=1010&t=20", ["#pD"], None),
-    ("fig_f3_replay.png", "ref=inpaint_d4_h4&cand=naive_d4_h4&seed=1018&t=208&win=194,224", ["#pD", "#pE"], None),
+    ("fig_f3_replay.png", "ref=naive_d4_h4&cand=inpaint_d4_h4&seed=1018&t=208&win=194,224", ["#pD", "#pE"], None),
     ("fig_f4_shift.png", "ref=naive_d4_h4&cand=inpaint_d4_h4&seed=1017", ["#pC"], None),
 ]
 

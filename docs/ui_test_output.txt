@@ -113,5 +113,7 @@ PASS  Catch: C shows two narrow re-run cells per schedule and start state
 PASS  Catch: C marks start states whose outcome is not the same in all runs (≈) and counts the flips that come back
 PASS  task switch back to PushT (T-goal and T-block again, no ball)
 PASS  URL ?task=catch opens the Catch data
+PASS  the address bar follows the state (task, pair, show, start state, run, selection)
+PASS  reloading that address restores the view
 console errors/warnings: 0
 RESULT: PASS

@@ -251,6 +251,32 @@ function applyParams() {
   if (!["2", "4"].includes(p.get("d"))) state.dfocus = pairLatency(state.ref, state.cand) ?? state.dfocus;
 }
 
+// The address bar follows the state (replaceState, no history entries), so the current view can be
+// shared or reloaded; it writes the same parameters applyParams reads.
+function initUrlSync() {
+  let timer = null;
+  const write = () => {
+    const p = new URLSearchParams();
+    const keep = new URLSearchParams(location.search);
+    if (keep.has("noguide")) p.set("noguide", "");
+    if (state.task !== DEFAULTS.task) p.set("task", state.task);
+    p.set("ref", state.ref); p.set("cand", state.cand);
+    p.set("d", state.dfocus === null ? "all" : String(state.dfocus));
+    if (state.metric !== DEFAULTS.metric) p.set("show", state.metric);
+    if (state.seed !== null) p.set("seed", String(state.seed));
+    if (state.run) p.set("run", String(state.run));
+    if (state.t > 0) p.set("t", String(state.t));
+    if (state.win) p.set("win", state.win.join(","));
+    if (state.brushed && state.brushed.size) p.set("sel", [...state.brushed].sort((x, y) => x - y).join(","));
+    const q = p.toString().replace(/=(&|$)/g, "$1").replace(/%2C/g, ",");
+    try { history.replaceState(null, "", `${location.pathname}?${q}`); } catch (e) { /* e.g. sandboxed frame */ }
+  };
+  bus.on("change.url", (keys) => {
+    if ([...keys].every((k) => k === "hoverSeed" || k === "hoverChunk")) return;
+    clearTimeout(timer); timer = setTimeout(write, 250);
+  });
+}
+
 async function main() {
   const task = new URLSearchParams(location.search).get("task");
   if (TASKS[task]) state.task = task;
@@ -270,6 +296,7 @@ async function main() {
   initTimeline();
   initGuide();
   initKeys();
+  initUrlSync();
   let raf = null;
   const resizeAll = () => {
     cancelAnimationFrame(raf);
