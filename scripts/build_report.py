@@ -290,6 +290,8 @@ def three_run_tokens(eps):
             if best == nv:
                 gap.append((0, 0, 0)); continue
             gap.append(adj_interval(e, best, nv))
+    best4 = sorted((f"{c}_d4_h{h}" for c in STRATS for h in HS), key=lambda x: -mean3(eps["pusht"], x))[0]
+    assert best4 == "inpaint_d4_h4", best4  # the Outcome: A's ranking puts inpaint h4 first in PushT at d = 4
     t["N8_GAP_MIN"], t["N8_GAP_MAX"] = f"{-max(g[0] for g in gap):.0f}", f"{-min(g[0] for g in gap):.0f}"
     t["N8_LO"] = f"{-min(g[1] for g in gap):.0f}"
     # intervals for what is "not detected": paired difference per start state (mean of three runs), 95 % interval
@@ -424,6 +426,10 @@ def report_tokens():
     t["F3_JMIN"], t["F3_JMAX"] = round(min(q["gap"] for q in drops)), round(max(q["gap"] for q in drops))
     t["F3_C0"], t["F3_C1"] = round(100 * cov(N, drops[0]["t"] - 4)), round(100 * cov(N, drops[-1]["t"] + 8))
     t["F3_JI_MAX"] = round(max(x["gap"] for x in I["seams"]))
+    t["F3_JI_WIN"] = round(max([x["gap"] for x in I["seams"] if t["F3_T0"] <= x["t"] <= t["F3_T1"]] or [0]))
+    bigq = max(N["seams"], key=lambda q: q["gap"])  # naive's largest jump in the episode (D's note in Fig. 6)
+    t["F3_JBIG"], t["F3_JBIG_T"] = round(bigq["gap"]), bigq["t"]
+    assert cov(N, bigq["t"]) < 0.1, "the largest jump comes while the T is still far from the goal"
     t["F3_FIN_I"] = I["n"]
     t["F3_TMID"] = drops[len(drops) // 2]["t"]
     assert t["F3_C0"] >= 85 and t["F3_C1"] <= 10 and t["F3_JMIN"] > 2 * t["F3_JI_MAX"], "naive's jumps there dwarf any of inpaint's; the T falls out of the goal"

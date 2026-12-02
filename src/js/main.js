@@ -196,9 +196,12 @@ function initGuide() {
     card.style.left = `${Math.max(8, Math.min(W - c.width - 8, x))}px`;
     card.style.top = `${Math.max(8, Math.min(H - c.height - 8, y))}px`;
   };
-  const open = () => { k = 0; g.hidden = false; place(); };
+  // the tour may scroll the page to the panel it explains; closing it returns to where the user was
+  let scroll0 = null;
+  const open = () => { k = 0; scroll0 = [scrollX, scrollY]; g.hidden = false; place(); };
   const close = () => {
     g.hidden = true; if (lit) lit.classList.remove("tour-focus"); lit = null;
+    if (scroll0) { window.scrollTo({ left: scroll0[0], top: scroll0[1], behavior: "instant" }); scroll0 = null; }
     try { localStorage.setItem("laglens-guide", "1"); } catch (e) { /* storage unavailable */ }
   };
   document.getElementById("guideClose").onclick = close;

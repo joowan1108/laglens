@@ -401,6 +401,15 @@ with sync_playwright() as p:
     pg.goto(u); pg.wait_for_function("window.LagLens && document.querySelectorAll('#timeline svg .bars rect').length > 5", timeout=30000)
     ok("reloading that address restores the view", S("seed") == 1012 and S("metric") == "jump_mean" and S("run") == 2
        and pg.evaluate("[...window.LagLens.state.brushed].sort().join()") == "1001,1003")
+    # closing the guide after its last step returns the page to where it was (laptop layout scrolls)
+    pg.set_viewport_size({"width": 1366, "height": 768})
+    pg.goto(f"http://127.0.0.1:{port}/index.html?noguide"); pg.wait_for_function("window.LagLens", timeout=30000); pg.wait_for_timeout(500)
+    pg.evaluate("window.scrollTo(0, 0)"); pg.click("#helpBtn")
+    for _ in range(12):
+        if pg.locator("#guide").is_hidden(): break
+        pg.click("#guideNext"); pg.wait_for_timeout(120)
+    ok("closing the guide scrolls the page back to where it was", pg.evaluate("scrollY") == 0 and pg.locator("#guide").is_hidden())
+    pg.set_viewport_size({"width": 1600, "height": 940})
     # choosing a pair opens D and E on a start state that shows the pair's difference
     pg.goto(f"http://127.0.0.1:{port}/index.html?noguide&ref=naive_d4_h4&cand=inpaint_d4_h4&seed=1005")
     pg.wait_for_function("window.LagLens && document.querySelectorAll('#timeline svg .bars rect').length > 5", timeout=30000)
