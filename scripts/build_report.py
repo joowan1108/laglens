@@ -427,6 +427,15 @@ def report_tokens():
     t["F3_C0"], t["F3_C1"] = round(100 * cov(N, drops[0]["t"] - 4)), round(100 * cov(N, drops[-1]["t"] + 8))
     t["F3_JI_MAX"] = round(max(x["gap"] for x in I["seams"]))
     t["F3_JI_WIN"] = round(max([x["gap"] for x in I["seams"] if t["F3_T0"] <= x["t"] <= t["F3_T1"]] or [0]))
+    t["F3_TC1"] = drops[-1]["t"] + 8
+    t["F3_CEND"] = round(100 * N["cov"][-1])  # where naive's coverage ends (Fig. 6, E)
+    assert t["F3_CEND"] < 95
+    # Catch: naive d4 h4's rough motion (median over all episodes of the mean jump per switch)
+    cj = lambda sid: st.median(float(r["jump_mean"]) for x in ("", "_r1", "_r2") for r in eps["catch"][sid + x].values() if r["jump_mean"] != "")
+    others = [cj(f"{c}_d{d}_h{h}") for c in STRATS for d in (0, 2, 4) for h in HS
+              if f"{c}_d{d}_h{h}" in eps["catch"] and f"{c}_d{d}_h{h}" != "naive_d4_h4" and any(r["jump_mean"] for r in eps["catch"][f"{c}_d{d}_h{h}"].values())]
+    t["C_JN44"], t["C_JOTHER"] = f"{cj('naive_d4_h4'):.0f}", f"{max(others):.0f}"
+    assert cj("naive_d4_h4") > 3 * max(others), "Catch naive d4 h4 jumps far more than any other schedule"
     bigq = max(N["seams"], key=lambda q: q["gap"])  # naive's largest jump in the episode (D's note in Fig. 6)
     t["F3_JBIG"], t["F3_JBIG_T"] = round(bigq["gap"]), bigq["t"]
     assert cov(N, bigq["t"]) < 0.1, "the largest jump comes while the T is still far from the goal"
@@ -510,6 +519,7 @@ def main():
     rows_r = list(csv.DictReader(open(ROOT / "src" / "data" / "catch" / "episodes.csv")))
     sp = [float(r["ball_speed"]) for r in rows_r]
     tok["BSPD_RANGE"] = f"{min(sp):.1f}–{max(sp):.1f}"
+    tok["P_TIE4M1"] = int(tok["P_TIE4"]) - 1  # schedules marked ▌ besides the best (Outcome)
     tok["N_ATTR_ALL"] = int(tok["N_ATTR"]) + 1  # the CSV columns plus the task (one file per task)
     w0, w1 = json.loads((ROOT / "report" / "shots.json").read_text())["fig_f3_replay.png"].split("win=")[1].split("&")[0].split(",")
     tok["F3_W0"], tok["F3_W1"] = int(w0), int(w1)

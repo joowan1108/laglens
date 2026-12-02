@@ -427,6 +427,12 @@ with sync_playwright() as p:
     bx = pg.locator("#timeline g.brush rect.selection").bounding_box()
     pg.mouse.click(bx["x"] + bx["width"] * 0.6, bx["y"] + bx["height"] * 0.5); pg.wait_for_timeout(500)
     ok("a click inside E's window moves the cursor there and keeps the window", 205 <= S("t") <= 216 and S("win") == [194, 224])
+    pt = pg.evaluate("""() => { const s = document.querySelector('#timeline g.brush rect.selection').getBoundingClientRect();
+      const m = [...document.querySelectorAll('#timeline .think rect, #timeline .bars rect')].map(e => e.getBoundingClientRect())
+        .find(b => b.width > 0 && b.left + b.width / 2 > s.left + s.width * 0.2 && b.left + b.width / 2 < s.right - s.width * 0.2);
+      return m ? [m.left + m.width / 2, m.top + m.height / 2] : null; }""")
+    if pt: pg.mouse.click(pt[0], pt[1]); pg.wait_for_timeout(500)
+    ok("a click on a lane mark inside E's window also keeps the window", pt is not None and S("win") == [194, 224])
     b.close()
 srv.shutdown()
 

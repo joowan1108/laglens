@@ -45,7 +45,7 @@ function keepComparable(patch, st) {
     const fam = (id) => id.replace(/_d\d+_h\d+$/, "");
     const tries = [st.cand, st.ref, ...[st.dfocus ?? 4, 4, 2].flatMap((d) => [`${fam(st.cand)}_d${d}_h${h}`, `${fam(st.ref)}_d${d}_h${h}`, `sync_d${d}_h${h}`])];
     const other = tries.find((id) => id && DATA.schedById.has(id) && lat(id) > 0 && comparable(chosen, id));
-    if (other) return { ...patch, ref: chosen, cand: other, blocked: `<b>${shortName(chosen)}</b> (no latency) is now the baseline of <b>${shortName(other)}</b>, so the pair has one cause and a cell in A` };
+    if (other) return { ...patch, ref: chosen, cand: other, blocked: `<b>${shortName(chosen)}</b> (no latency) is now the baseline of <b>${shortName(other)}</b>, so the pair has one reading and a cell in A` };
   }
   if (comparable(ref, cand)) return { ...patch, blocked: null };
   // Not comparable (it would mix two causes): instead of refusing, the other side moves to the chosen
@@ -58,12 +58,12 @@ function keepComparable(patch, st) {
   const moved = tries.find((id) => DATA.schedById.has(id) && id !== chosen && comparable(chosen, id) && !(lat(chosen) === 0 && lat(id) === 0));
   if (!moved) {
     const out = { ...patch }; delete out.ref; delete out.cand;
-    out.blocked = `<b>${shortName(chosen)}</b> cannot be compared with one cause here: click a cell in A`;
+    out.blocked = `<b>${shortName(chosen)}</b> cannot be compared with one reading here: click a cell in A`;
     return out;
   }
   const side = which === "cand" ? "baseline" : "candidate";
   return { ...patch, [which === "cand" ? "ref" : "cand"]: moved,
-    blocked: `${side} moved to <b>${shortName(moved)}</b> (from ${shortName(other)}), so the pair differs in one thing only` };
+    blocked: `${side} moved to <b>${shortName(moved)}</b> (from ${shortName(other)}), so the pair keeps one reading` };
 }
 const shortName = (id) => { const q = DATA.schedById.get(id); return `${STRAT_SHORT[q.strategy]} d${q.latency} h${q.horizon}`; };
 guards.push(keepComparable);

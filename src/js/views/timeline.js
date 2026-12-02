@@ -87,9 +87,13 @@ function render() {
   const forward = (ev) => {  // a press on a lane mark is handed to the brush, so a drag there selects a window too
     if (ev.button !== 0) return;
     const ov = svg.select("g.brush .overlay").node(); if (!ov) return;
-    const r = ov.getBoundingClientRect();
+    // inside the current window the press goes to the window itself: a click moves the cursor, a drag moves the window
+    const sel = svg.select("g.brush .selection").node();
+    const sr = sel && state.win ? sel.getBoundingClientRect() : null;
+    const tgt = sr && sr.width > 0 && ev.clientX >= sr.left && ev.clientX <= sr.right ? sel : ov;
+    const r = tgt.getBoundingClientRect();
     ev.preventDefault();
-    ov.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, view: window, button: 0, buttons: 1,
+    tgt.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, view: window, button: 0, buttons: 1,
       clientX: Math.max(r.left + 1, Math.min(r.right - 1, ev.clientX)), clientY: Math.max(r.top + 1, Math.min(r.bottom - 1, ev.clientY)), screenX: ev.screenX, screenY: ev.screenY }));
   };
   const lg = svg.selectAll("g.lane").data(lanes, (d) => d.which).join((en) => {

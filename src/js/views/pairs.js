@@ -6,7 +6,7 @@
 //   · "vs. no latency": each schedule at d against sync at d = 0 with the same h (at d = 0 all
 //     strategies are the same schedule): what this latency costs;
 //   · the ranking column: each schedule's value at d (three runs), the best named, ties marked.
-// Only pairs with one cause are compared (data.comparable); no mirrored cells, no diagonal, no hatching.
+// Only pairs with one reading are compared (data.comparable); no mirrored cells, no diagonal, no hatching.
 // A cell's colour is the mean paired difference candidate − baseline over the same start states for the
 // question chosen in the bar (purple = candidate better, grey = worse), over all three runs; a dark frame
 // marks success differences unlikely to be chance (seedTest below, corrected over all 102 compared

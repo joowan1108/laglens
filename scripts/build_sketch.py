@@ -156,7 +156,7 @@ for i_, v in enumerate([0.12, 0.45, 0.38, 0.6, 0.62, 0.58]):
     txt(rx + 150, yy + 4, "best" if i_ == 4 else f"−{int((0.62 - v) * 100)}", 10, "#555", "end")
 badge(rx + 172, my + 2 * mc + 8, 2)
 txt(ax + 14, ay + 246, "cell = candidate − baseline on the same start states (purple = better)", 11, "#555")
-txt(ax + 14, ay + 262, "dark frame = unlikely chance (FDR 5 %) · only pairs with one cause, each once", 11, "#555")
+txt(ax + 14, ay + 262, "dark frame = unlikely chance (FDR 5 %) · only pairs with one reading, each once", 11, "#555")
 txt(ax + 14, ay + 278, "vs. d0 = what the latency costs · ▌ = not distinguishable from the best", 11, "#555")
 note(ax + 14, ay + 304, "① click a cell = compare that pair (⇄ swap turns it round)", size=11.5)
 note(ax + 14, ay + 322, "② click a row of the last column = candidate", size=11.5)
@@ -226,7 +226,7 @@ cx, cy, cw, ch = Cv
 gx = cx + 210
 txt(gx + 10, cy + 54, "base", 11, R, "middle"); txt(gx + 66, cy + 54, "cand", 11, "#9a6a00", "middle"); txt(gx + 98, cy + 54, "(narrow = again)", 10, GREY)
 txt(cx + 400, cy + 54, "the question of the header, baseline → candidate", 11.5, "#555")
-bands = [("baseline ✗ → candidate ✓", (0, 1)), ("baseline ✓ → candidate ✗", (1, 0)), ("both ✓", (1, 1)), ("both ✗", (0, 0))]
+bands = [("baseline ✓ → candidate ✗", (1, 0)), ("baseline ✗ → candidate ✓", (0, 1)), ("both ✓", (1, 1)), ("both ✗", (0, 0))]
 y = cy + 64
 rowy = []
 for name, (rok, cok) in bands:

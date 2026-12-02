@@ -119,5 +119,6 @@ PASS  closing the guide scrolls the page back to where it was
 PASS  a new pair whose candidate is better opens on a start state the candidate wins (run 0)
 PASS  ⇄ swap keeps the start state
 PASS  a click inside E's window moves the cursor there and keeps the window
+PASS  a click on a lane mark inside E's window also keeps the window
 console errors/warnings: 0
 RESULT: PASS

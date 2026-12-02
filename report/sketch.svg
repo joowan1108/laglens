@@ -94,7 +94,7 @@
 <ellipse cx="462.0" cy="206.0" rx="11.0" ry="11.0" fill="#6a3d9a" fill-opacity="1" stroke="#6a3d9a" stroke-width="1.5"/>
 <text x="462" y="211.5" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">2</text>
 <text x="22" y="302" font-size="11" fill="#555" text-anchor="start" font-weight="normal">cell = candidate − baseline on the same start states (purple = better)</text>
-<text x="22" y="318" font-size="11" fill="#555" text-anchor="start" font-weight="normal">dark frame = unlikely chance (FDR 5 %) · only pairs with one cause, each once</text>
+<text x="22" y="318" font-size="11" fill="#555" text-anchor="start" font-weight="normal">dark frame = unlikely chance (FDR 5 %) · only pairs with one reading, each once</text>
 <text x="22" y="334" font-size="11" fill="#555" text-anchor="start" font-weight="normal">vs. d0 = what the latency costs · ▌ = not distinguishable from the best</text>
 <text x="22" y="360" font-size="11.5" fill="#6a3d9a" text-anchor="start" font-weight="normal">① click a cell = compare that pair (⇄ swap turns it round)</text>
 <text x="22" y="378" font-size="11.5" fill="#6a3d9a" text-anchor="start" font-weight="normal">② click a row of the last column = candidate</text>
@@ -204,34 +204,34 @@
 <text x="316" y="458" font-size="10" fill="#8a8a92" text-anchor="start" font-weight="normal">(narrow = again)</text>
 <text x="408" y="458" font-size="11.5" fill="#555" text-anchor="start" font-weight="normal">the question of the header, baseline → candidate</text>
 <rect x="16" y="468" width="692" height="16" fill="#f0f0f3"/>
-<text x="20" y="480" font-size="11.5" fill="#2b2b2b" text-anchor="start" font-weight="bold">baseline ✗ → candidate ✓</text>
-<rect x="218" y="486" width="20" height="11" rx="3" fill="none" stroke="#999" stroke-width="1"/>
-<rect x="242" y="486" width="6" height="11" rx="3" fill="#777" stroke="#bbb" stroke-width="0.8"/>
-<rect x="250" y="486" width="6" height="11" rx="3" fill="none" stroke="#bbb" stroke-width="0.8"/>
-<rect x="274" y="486" width="20" height="11" rx="3" fill="#E69F00" stroke="#999" stroke-width="1"/>
-<rect x="298" y="486" width="6" height="11" rx="3" fill="#e9b949" stroke="#bbb" stroke-width="0.8"/>
-<rect x="306" y="486" width="6" height="11" rx="3" fill="#e9b949" stroke="#bbb" stroke-width="0.8"/>
+<text x="20" y="480" font-size="11.5" fill="#2b2b2b" text-anchor="start" font-weight="bold">baseline ✓ → candidate ✗</text>
+<rect x="218" y="486" width="20" height="11" rx="3" fill="#222" stroke="#999" stroke-width="1"/>
+<rect x="242" y="486" width="6" height="11" rx="3" fill="none" stroke="#bbb" stroke-width="0.8"/>
+<rect x="250" y="486" width="6" height="11" rx="3" fill="#777" stroke="#bbb" stroke-width="0.8"/>
+<rect x="274" y="486" width="20" height="11" rx="3" fill="none" stroke="#999" stroke-width="1"/>
+<rect x="298" y="486" width="6" height="11" rx="3" fill="none" stroke="#bbb" stroke-width="0.8"/>
+<rect x="306" y="486" width="6" height="11" rx="3" fill="none" stroke="#bbb" stroke-width="0.8"/>
 <path d="M401.6,491.0 Q456.0,491.0 510.4,491.0" fill="none" stroke="#999" stroke-width="1.2" stroke-linecap="round"/>
 <ellipse cx="510.4" cy="491.0" rx="3.4" ry="3.4" fill="#222" fill-opacity="1" stroke="#222" stroke-width="1"/>
 <ellipse cx="401.6" cy="491.0" rx="3.4" ry="3.4" fill="#E69F00" fill-opacity="1" stroke="#E69F00" stroke-width="1"/>
-<rect x="218" y="501" width="20" height="11" rx="3" fill="none" stroke="#999" stroke-width="1"/>
-<rect x="242" y="501" width="6" height="11" rx="3" fill="none" stroke="#bbb" stroke-width="0.8"/>
-<rect x="250" y="501" width="6" height="11" rx="3" fill="none" stroke="#bbb" stroke-width="0.8"/>
-<rect x="274" y="501" width="20" height="11" rx="3" fill="#E69F00" stroke="#999" stroke-width="1"/>
-<rect x="298" y="501" width="6" height="11" rx="3" fill="#e9b949" stroke="#bbb" stroke-width="0.8"/>
-<rect x="306" y="501" width="6" height="11" rx="3" fill="#e9b949" stroke="#bbb" stroke-width="0.8"/>
-<text x="322" y="511" font-size="12" fill="#8a8a92" text-anchor="start" font-weight="normal">≈</text>
-<path d="M395.9,506.0 Q490.9,506.0 585.9,506.0" fill="none" stroke="#999" stroke-width="1.2" stroke-linecap="round"/>
-<ellipse cx="585.9" cy="506.0" rx="3.4" ry="3.4" fill="#222" fill-opacity="1" stroke="#222" stroke-width="1"/>
-<ellipse cx="395.9" cy="506.0" rx="3.4" ry="3.4" fill="#E69F00" fill-opacity="1" stroke="#E69F00" stroke-width="1"/>
-<rect x="16" y="522" width="692" height="16" fill="#f0f0f3"/>
-<text x="20" y="534" font-size="11.5" fill="#2b2b2b" text-anchor="start" font-weight="bold">baseline ✓ → candidate ✗</text>
-<rect x="218" y="540" width="20" height="11" rx="3" fill="#222" stroke="#999" stroke-width="1"/>
+<rect x="16" y="507" width="692" height="16" fill="#f0f0f3"/>
+<text x="20" y="519" font-size="11.5" fill="#2b2b2b" text-anchor="start" font-weight="bold">baseline ✗ → candidate ✓</text>
+<rect x="218" y="525" width="20" height="11" rx="3" fill="none" stroke="#999" stroke-width="1"/>
+<rect x="242" y="525" width="6" height="11" rx="3" fill="#777" stroke="#bbb" stroke-width="0.8"/>
+<rect x="250" y="525" width="6" height="11" rx="3" fill="none" stroke="#bbb" stroke-width="0.8"/>
+<rect x="274" y="525" width="20" height="11" rx="3" fill="#E69F00" stroke="#999" stroke-width="1"/>
+<rect x="298" y="525" width="6" height="11" rx="3" fill="#e9b949" stroke="#bbb" stroke-width="0.8"/>
+<rect x="306" y="525" width="6" height="11" rx="3" fill="#e9b949" stroke="#bbb" stroke-width="0.8"/>
+<path d="M395.9,530.0 Q490.9,530.0 585.9,530.0" fill="none" stroke="#999" stroke-width="1.2" stroke-linecap="round"/>
+<ellipse cx="585.9" cy="530.0" rx="3.4" ry="3.4" fill="#222" fill-opacity="1" stroke="#222" stroke-width="1"/>
+<ellipse cx="395.9" cy="530.0" rx="3.4" ry="3.4" fill="#E69F00" fill-opacity="1" stroke="#E69F00" stroke-width="1"/>
+<rect x="218" y="540" width="20" height="11" rx="3" fill="none" stroke="#999" stroke-width="1"/>
 <rect x="242" y="540" width="6" height="11" rx="3" fill="none" stroke="#bbb" stroke-width="0.8"/>
-<rect x="250" y="540" width="6" height="11" rx="3" fill="#777" stroke="#bbb" stroke-width="0.8"/>
-<rect x="274" y="540" width="20" height="11" rx="3" fill="none" stroke="#999" stroke-width="1"/>
-<rect x="298" y="540" width="6" height="11" rx="3" fill="none" stroke="#bbb" stroke-width="0.8"/>
-<rect x="306" y="540" width="6" height="11" rx="3" fill="none" stroke="#bbb" stroke-width="0.8"/>
+<rect x="250" y="540" width="6" height="11" rx="3" fill="none" stroke="#bbb" stroke-width="0.8"/>
+<rect x="274" y="540" width="20" height="11" rx="3" fill="#E69F00" stroke="#999" stroke-width="1"/>
+<rect x="298" y="540" width="6" height="11" rx="3" fill="#e9b949" stroke="#bbb" stroke-width="0.8"/>
+<rect x="306" y="540" width="6" height="11" rx="3" fill="#e9b949" stroke="#bbb" stroke-width="0.8"/>
+<text x="322" y="550" font-size="12" fill="#8a8a92" text-anchor="start" font-weight="normal">≈</text>
 <path d="M403.2,545.0 Q461.2,545.0 519.3,545.0" fill="none" stroke="#999" stroke-width="1.2" stroke-linecap="round"/>
 <ellipse cx="519.3" cy="545.0" rx="3.4" ry="3.4" fill="#222" fill-opacity="1" stroke="#222" stroke-width="1"/>
 <ellipse cx="403.2" cy="545.0" rx="3.4" ry="3.4" fill="#E69F00" fill-opacity="1" stroke="#E69F00" stroke-width="1"/>

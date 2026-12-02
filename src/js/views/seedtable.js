@@ -181,7 +181,7 @@ function render() {
   svg.selectAll("text.rl").data(order, (d) => d.seed).join("text").attr("class", "rl axis-title")
     .style("font-size", `${Math.min(9.5, rh - 0.5)}px`).attr("x", left - 4).attr("text-anchor", "end").attr("dy", "0.8em")
     .attr("font-weight", (d) => (d.seed === state.seed ? 800 : 400)).attr("fill", (d) => (d.seed === state.seed ? COLOR.sel : null))
-    .text((d) => (rh >= 9.5 || d.seed === state.seed ? d.seed : "")).style("cursor", "pointer")
+    .text((d) => (rh >= 7 || d.seed === state.seed ? d.seed : "")).style("cursor", "pointer")
     .on("click", (ev, d) => update({ seed: d.seed, win: null }))
     .transition().duration(300).attr("y", (d) => d.y);
   const matW = matR - left;
