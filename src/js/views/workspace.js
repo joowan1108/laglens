@@ -56,8 +56,8 @@ export function togglePlay() {
   }, 50); // one step per 50 ms = 2× real time (1 step = 100 ms)
 }
 
-// The replay opens at the moment that most likely explains the pair, not at t = 0 where both runs
-// look the same (a time given in the URL or a brushed window is kept). In this order:
+// The replay starts at t = 0 (a time given in the URL or a brushed window is kept). A link beside the
+// board names the moment that most likely explains the pair and jumps there on click. In this order:
 //   1. one run fails and its largest jump at a chunk switch is big (>= 30 px and at least twice the
 //      other run's largest): that jump;
 //   2. the outcome traces (coverage / distance to the ball) first differ clearly;
@@ -102,8 +102,7 @@ async function load() {
     if (state.t > maxN - 1) update({ t: maxN - 1 }); else render();  // a URL t past the end goes to the last step
     return;
   }
-  const t0 = opened ? opened.t : 0;
-  if (t0 !== state.t) update({ t: t0 }); else render();
+  if (state.t !== 0) update({ t: 0 }); else render();
 }
 
 // What the robot is doing at t, in the vocabulary of the strategies (one short phrase per line).
@@ -294,14 +293,14 @@ function render() {
     .attr("font-weight", (q) => (q.k === "act" ? 400 : 700)).text((q) => q.l);
   svg.selectAll("text.split").data([0]).join("text").attr("class", "split").attr("x", cx).attr("y", below ? side + 12 + 100 : 6 + 2 * 96 + 10)
     .attr("font-size", 10.5).attr("fill", COLOR.muted)
-    .text(opened === null ? "the two runs stay together" : `t = ${opened.t}: ${opened.why}`)
+    .text(opened === null ? "the two runs stay together" : `▶ jump to t = ${opened.t}: ${opened.why}`)
     .each(function () {  // fits the space beside the board (smaller type, then shortened)
       const room = w - cx - 4; let fs = 10.5; this.style.fontSize = `${fs}px`;
       while (this.getComputedTextLength() > room && fs > 8.5) { fs -= 0.5; this.style.fontSize = `${fs}px`; }
       while (this.getComputedTextLength() > room && this.textContent.length > 12) this.textContent = this.textContent.slice(0, -2).trimEnd() + "…";
     })
     .style("cursor", opened === null ? null : "pointer").on("click", () => { if (opened !== null) update({ t: opened.t }); })
-    .call((q) => q.selectAll("title").data([0]).join("title").text("where the replay opens: the failing run's largest jump if it stands out, else where the outcomes part; click = go back there"));
+    .call((q) => q.selectAll("title").data([0]).join("title").text("the moment that most likely explains the pair: the failing run's largest jump if it stands out, else where the outcomes part; click = go there"));
 }
 
 // What the policy saw: block and pusher in the camera picture the shown chunk was planned from

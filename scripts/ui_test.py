@@ -222,7 +222,9 @@ with sync_playwright() as p:
     pg.locator("#seedtable rect.c").nth(20).click()
     ok("C cell click selects seed", S("seed") is not None)
     pg.wait_for_timeout(400)
-    ok("D opens the new start state where the two runs first part, not at t = 0", S("t") > 0)
+    ok("D opens the new start state at t = 0", S("t") == 0)
+    pg.locator("#workspace text.split").click(); pg.wait_for_timeout(200)
+    ok("the link beside D jumps to the moment that explains the pair", S("t") > 0)
     start = pg.evaluate("""(()=>{
       const ov=document.querySelector('#seedtable .brush .overlay'); const r=ov.getBoundingClientRect();
       for (const fy of [0.3, 0.2, 0.4, 0.5, 0.6]) for (let fx=0.05; fx<0.95; fx+=0.05) { const x=r.x+r.width*fx, y0=r.y+r.height*fy, y1=y0+r.height*0.25;
