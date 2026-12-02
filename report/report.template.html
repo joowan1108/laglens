@@ -45,10 +45,11 @@
 <h1>LagLens: Comparing and Diagnosing Robot Execution Strategies Under Inference Latency</h1>
 <div class="meta"><b>Interface:</b> LagLens &nbsp;·&nbsp; <b>Theme:</b> VIS + AI &nbsp;·&nbsp; <b>Live demo:</b> <a href="https://joowan1108.github.io/laglens/">https://joowan1108.github.io/laglens/</a>
   &nbsp;·&nbsp; <b>Source:</b> <code>src/</code> (run locally: <code>python3 -m http.server 8000 --directory src</code>)</div>
+<h2>Motivation</h2>
 <div class="abs">
   A robot policy plans a <b>chunk</b> of 16 actions from one camera picture and executes the first <i>h</i> of them (<b>horizon</b>). The plan is ready only <i>d</i> × 100 ms after the picture (<b>latency</b>), so the robot either <b>waits</b> (sync) or keeps moving on the old plan and switches when the new one arrives (<b>async</b>: naive, or inpaint, which makes the new plan continue the old one).
-  In practice, the strategy and <i>h</i> are usually chosen from success rates alone. <b>LagLens</b> compares {{N_SCHED}} such schedules on the same {{N_SEEDS}} start states, three runs each, in two tasks, and links five d3.js views from “which schedule is better at my latency, beyond chance?” down to “which chunk switch broke this episode?”.
-  We find that where the world moves, <b>waiting</b> costs sync up to {{C_W4_MAXABS}} points at 400 ms, while naive async loses far less; that in PushT the strategies differ detectably <b>only at a short horizon</b>, where async gains by <b>skipping the plan's first actions</b> (a check run reproduces the gain without latency); and that naive's failing start states come with larger jumps.
+  In practice, the strategy and <i>h</i> are usually chosen from success rates alone, which hides three things. <b>Chance:</b> one run of 30 start states is noisy (a plain re-run of the same schedule flips {{P_RR_MIN}}–{{P_RR_MAX}} PushT start states), so a difference between two schedules may be luck. <b>Situations:</b> a rate does not show which start states break under one schedule but not under the other. <b>Cause:</b> sync loses time by waiting, async acts on outdated plans and naive async also jumps between plans, yet all three only lower the same number.
+  <b>LagLens</b> addresses this: it compares {{N_SCHED}} schedules on the same {{N_SEEDS}} start states, three runs each, in two tasks, tests every difference against chance, and links five d3.js views from “which schedule is better at my latency?” down to “which chunk switch broke this episode?”.
 </div>
 
 <h2>1 · What: Data Abstraction</h2>
