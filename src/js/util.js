@@ -19,7 +19,7 @@ export const covPct = (v) => { const p = (v ?? 0) * 100; return p >= 94 && p < 9
 // the same hues, darkened where they are used for text (reddish purple is too light for small type)
 export const STRAT_INK = { sync: "#0072B2", naive: "#A24F80", inpaint: "#00795A" };
 
-// The four questions LagLens asks, as one choice that drives both A and B. Each strategy pays for
+// The four questions the interface asks, as one choice that drives both A and B. Each strategy pays for
 // latency with a different cost, so every metric after "success" is named after who pays it.
 // `ep` = episode attribute aggregated over seeds in A (`rate` → Wilson interval, else t-interval);
 // `epB` = per-episode attribute shown as R → C dumbbells in B.

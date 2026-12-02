@@ -146,7 +146,7 @@ function initPairChip() {
 // First-visit guide as a short tour: one step per part of the interface, the part it explains is
 // highlighted and the card sits next to it. "? Guide" reopens it; Esc or Skip closes it.
 const TOUR = [
-  { t: "What LagLens compares", body: `A robot policy plans 16 moves at a time (a <b>chunk</b>) from one camera picture. The plan is ready only <i>d</i> × 100 ms later (<b>latency</b>); the robot executes its first <i>h</i> moves (<b>horizon</b>), then switches to the next plan.
+  { t: "What is compared", body: `A robot policy plans 16 moves at a time (a <b>chunk</b>) from one camera picture. The plan is ready only <i>d</i> × 100 ms later (<b>latency</b>); the robot executes its first <i>h</i> moves (<b>horizon</b>), then switches to the next plan.
       <ul><li><span class="tS">Sync</span> waits while the policy thinks.</li><li><span class="tN">Naive async</span> keeps moving on the old plan and switches abruptly.</li><li><span class="tI">Inpaint async</span> keeps moving and makes the new plan continue the old one.</li></ul>
       Every schedule (strategy × <i>d</i> × <i>h</i>) ran <b>three times</b> from the <b>same 30 start states</b>, on PushT and Catch the ball.` },
   { sel: "#topbar", t: "One pair, one question", body: `Every view shows the same two schedules: the <b>baseline</b> (black) and the <b>candidate</b> (orange), named at the top with their strategy symbol (● sync, ■ naive, ◆ inpaint). <b>show</b> picks what A–C display: success, or one of the costs (idle, outdated plan, jump).` },

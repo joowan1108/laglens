@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>LagLens — Report</title>
+<title>Report</title>
 <style>
   /* plain word-processor look: Times New Roman, black headings, grid tables, no colour accents */
   @font-face { font-family:"TNR"; src:url("file:///mnt/c/Windows/Fonts/times.ttf"); }
@@ -44,7 +44,7 @@
 </head>
 <body>
 
-<h1>LagLens: Comparing and Diagnosing Robot Execution Strategies Under Inference Latency</h1>
+<h1>Comparing and Diagnosing Robot Execution Strategies Under Inference Latency</h1>
 <div class="meta">Interface: LagLens &nbsp;&nbsp;|&nbsp;&nbsp; Theme: VIS + AI<br>
 Live demo: <a href="https://joowan1108.github.io/laglens/">https://joowan1108.github.io/laglens/</a><br>
 Source: <code>src/</code> (run locally with <code>python3 -m http.server 8000 --directory src</code>)</div>
@@ -55,7 +55,7 @@ Source: <code>src/</code> (run locally with <code>python3 -m http.server 8000 --
   <li><b>Noise.</b> Policies sample their actions, so the same start state (initial scene) can succeed in one run and fail in the next; with 30 start states, the difference of two success rates has a standard error of about 13 percentage points (two independent rates near 50 %: √(2 · 0.5 · 0.5 / 30)). Since the differences change with the target, each has to be tested again for each kind of target.</li>
   <li><b>No cause.</b> A drop from waiting looks the same as one from jumps, and which of them matters changes with the target: waiting hurts most when the target moves away, while jumps can matter when a still object must be pushed precisely. The rate also hides which start states flip (succeed under one schedule, fail under the other), and videos show neither the plan being executed nor the age of its picture.</li>
 </ul>
-<p>LagLens therefore compares {{N_SCHED}} schedules (§1) for a still (PushT) and a moving target (Catch), on the same {{N_SEEDS}} start states with three runs each, tests every difference against chance within each task, and leads from “which schedule is better at my latency, beyond chance?” down to “which start states flip, and which chunk switch broke this run?”.</p>
+<p>Our project therefore compares {{N_SCHED}} schedules (§1) for a still (PushT) and a moving target (Catch), on the same {{N_SEEDS}} start states with three runs each, tests every difference against chance within each task, and leads from “which schedule is better at my latency, beyond chance?” down to “which start states flip, and which chunk switch broke this run?”.</p>
 
 <h2>1. What: Data Abstraction</h2>
 <p>We generated the data in simulation; one step is 100 ms (10 Hz) and both tasks use a 512 × 512 px workspace. <b>PushT</b>: push a T-block onto a goal within 30 s (300 steps) with the pretrained <code>lerobot/diffusion_pusht</code> policy [1], whose plans we sample with a faster 10-step sampler (DDIM) instead of the released model's default 100-step one (DDPM). <b>Catch the ball</b> (ours): touch a rolling ball within 8 s (80 steps), with a small Diffusion Policy we trained. Schedules are written e.g. sync d4 h4; <i>h</i> = 11 is the most async can execute from one plan at <i>d</i> = 4 (a plan's 16 actions start one step in the past, and 4 are skipped). At <i>d</i> = 0 the three strategies coincide, so only sync runs there: 3 strategies × <i>d</i> ∈ {2, 4} × <i>h</i> ∈ {4, 8, 11} plus sync <i>d</i>0 at each <i>h</i> = {{N_SCHED}} schedules. Each runs three times (run 0 and two re-runs with other sampling noise) from the same {{N_SEEDS}} start states; an <i>episode</i> is one run from one start state.
@@ -107,7 +107,7 @@ Source: <code>src/</code> (run locally with <code>python3 -m http.server 8000 --
 <h2>4. How: Vis Idiom Design</h2>
 <figure style="width:66%;margin:4px auto">
   <img src="fig_overview.png">
-  <figcaption><b>Figure 1.</b> LagLens: A Pair Overview, B Latency Response, C Paired Start-State Table, D Workspace Replay, E Execution Timeline. All share one baseline/candidate pair (here naive d4 h4 → inpaint d4 h4), one start state (1018) and one selection.</figcaption>
+  <figcaption><b>Figure 1.</b> Our project's interface: A Pair Overview, B Latency Response, C Paired Start-State Table, D Workspace Replay, E Execution Timeline. All share one baseline/candidate pair (here naive d4 h4 → inpaint d4 h4), one start state (1018) and one selection.</figcaption>
 </figure>
 <p>Every view compares two schedules, the <i>baseline</i> (black) and the <i>candidate</i> (orange); a difference is candidate − baseline on the same start states [8]. Only pairs that differ in one factor are compared: {{P_NCMP}} of the 21 · 20 / 2 = {{P_NPAIRS}} pairs (same latency; same strategy and <i>h</i> across latencies; or against sync at <i>d</i> = 0). A <i>show</i> switch in the header sets what A–C display: success, or one of the three costs; while it shows success, C's own switch picks the cost C draws. Because one run of 30 start states is noisy (a plain re-run of a schedule flips {{P_RR_MIN}}–{{P_RR_MAX}} of the 30 PushT start states, depending on the schedule), every difference uses all three runs and is tested with an exact sign-flip test over the start states [10] (under chance, each start state's difference is as likely to keep as to flip its sign), adjusted with Benjamini–Hochberg (false discovery rate, FDR, 5 %) over the {{P_NCMP}} compared pairs of a task [11, 16]. A pair is <i>framed</i> when its difference is unlikely to be chance; its <i>plausible range</i> is the interval for the difference, widened for all compared pairs [12], and excludes 0 exactly when the pair is framed. A shows the pairs of one latency at a time, “my latency” (2 or 4).</p>
 <table style="break-inside:avoid">
@@ -130,7 +130,7 @@ Source: <code>src/</code> (run locally with <code>python3 -m http.server 8000 --
 <p><code>src/</code>: ES modules + d3.js v7 only; one shared state with a <code>d3.dispatch</code> bus links the views; replay logs load lazily per schedule; the address bar follows the state, so every view, including each figure here, can be reloaded or shared (e.g. <code>?task=catch&amp;ref=sync_d0_h4&amp;cand=naive_d4_h4</code>, ref = baseline, cand = candidate). All tests and ranges of §4 are computed in the browser; brushing start states in C recomputes A and B on that selection, without frames (testing outcomes picked by hand would be circular). In the repository (<a href="https://github.com/joowan1108/laglens">github.com/joowan1108/laglens</a>), <code>scripts/</code> generate the rollouts, derive the metrics and fill every number in this report from the data; <code>scripts/ui_test.py</code> runs {{N_UI_CHECKS}} checks in a headless browser (all pass) and recomputes A's frames independently in Python.</p>
 
 <h2>7. Case Study: Mara chooses a schedule for 400 ms</h2>
-<p>Mara opens LagLens on PushT at <i>d</i> = 4, her latency (Fig. 3). Before choosing, she checks whether the answer depends on the target (Catch, Finding 1), then returns to PushT to see why the schedules differ (Findings 2 and 3). Differences are in percentage points of success over 30 start states × 3 runs; “a → b” means baseline a, candidate b; <i>t</i> is the time step.</p>
+<p>Mara opens our project's interface on PushT at <i>d</i> = 4, her latency (Fig. 3). Before choosing, she checks whether the answer depends on the target (Catch, Finding 1), then returns to PushT to see why the schedules differ (Findings 2 and 3). Differences are in percentage points of success over 30 start states × 3 runs; “a → b” means baseline a, candidate b; <i>t</i> is the time step.</p>
 <figure style="width:74%;margin:4px auto"><img src="fig_pairs.png"><figcaption><b>Figure 3.</b> PushT, sync d0 h4 → inpaint d4 h4. A (one row per strategy × h; ranking column: success at d = 4, right-hand number = gap to the best, ▌ = not distinguishable from the best) and B (★ = the skipping check run).</figcaption></figure>
 <div class="cols" style="align-items:flex-start">
   <figure style="flex:0.6"><img src="fig_catch_pairs.png"><figcaption><b>Figure 4.</b> B, Catch, sync d0 h4 → naive d4 h4 (black line = the baseline's value): sync falls with latency, naive stays near.</figcaption></figure>
@@ -157,7 +157,7 @@ Source: <code>src/</code> (run locally with <code>python3 -m http.server 8000 --
 <p><b>Outcome.</b> At 400 ms with <i>h</i> = 4, Mara should use inpaint ({{P_M_INPAINT_4}} % vs. {{P_M_SYNC_4}} % for sync); from <i>h</i> = 8 on, no strategy is detectably better in PushT (differences up to {{P_SAME8_MAXD}} points remain possible), and for moving targets she avoids sync. Arjun sets A to <i>d</i> = 2: in Catch the ranking marks all {{C_TIE2}} async schedules as not distinguishable from the best and all sync schedules as worse; in PushT {{P_TIE2}} schedules tie with the best. Naive async with <i>h</i> = 8 is never marked worse than the best in either task, at 200 or at 400 ms: its mean gap to the best is {{N8_GAP_MIN}}–{{N8_GAP_MAX}} points. A tie is not proof of equality: its plausible ranges against the best allow a loss of up to {{N8_LO}} points, his known risk.</p>
 
 <h2>8. Limitations and Related Work</h2>
-<p class="small">Simulation only, one policy per task, constant latency in 100 ms steps, and 30 start states; no user study yet. Reinforcement-learning visual analytics (DQNViz [13], DRLViz [14], Dynamics Explorer [15]) inspect one agent's training or internals, and robot log viewers replay single runs. LagLens instead tests paired differences between execution schedules of one policy and links each to its chunks.</p>
+<p class="small">Simulation only, one policy per task, constant latency in 100 ms steps, and 30 start states; no user study yet. Reinforcement-learning visual analytics (DQNViz [13], DRLViz [14], Dynamics Explorer [15]) inspect one agent's training or internals, and robot log viewers replay single runs. Our project instead tests paired differences between execution schedules of one policy and links each to its chunks.</p>
 
 <h2>AI Usage Disclosure</h2>
 <p class="small">Built with Claude Code (Anthropic, Claude Opus 5.5). <b>Written by AI:</b> the literature survey, all scripts (incl. the Catch task and its policy), the code in <code>src/</code>, tests, slides, sketches, personas, and this report's text and figures; separate AI agents reviewed the work. <b>By the student:</b> the topic and every design decision, after inspecting each version (e.g. the moving-target task, three runs and tests over all compared pairs, A as one table without duplicate cells, B with only the pair, all runs replayable, the check run), and approval of every deployment. A dated log is in <code>docs/ai_disclosure.md</code> of the repository.</p>

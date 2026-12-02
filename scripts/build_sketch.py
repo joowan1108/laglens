@@ -109,7 +109,7 @@ def title(v, s, sub):
 
 # ---- header: task and question only (the pair is chosen in A)
 rbox(8, 8, 1184, 40)
-txt(22, 33, "LagLens", 16, weight="bold")
+# (no product name in the header)
 seg(100, 17, ["PushT", "Catch the ball"], 0)
 txt(290, 33, "show", 12, GREY)
 xe = seg(326, 17, ["Success", "Idle", "Outdated plan", "Jump"], 0)
