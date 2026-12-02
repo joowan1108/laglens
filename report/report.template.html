@@ -4,37 +4,39 @@
 <meta charset="utf-8">
 <title>LagLens — Report</title>
 <style>
-  @page { size: A4; margin: 12mm 13mm 12mm 13mm; }
-  :root { --ink:#1d1d1f; --muted:#5a5a60; --line:#d6d6db; --accent:#b77b00; --bg2:#f5f5f7; }
+  /* plain word-processor look: Times New Roman, black headings, grid tables, no colour accents */
+  @font-face { font-family:"TNR"; src:url("file:///mnt/c/Windows/Fonts/times.ttf"); }
+  @font-face { font-family:"TNR"; font-weight:700; src:url("file:///mnt/c/Windows/Fonts/timesbd.ttf"); }
+  @font-face { font-family:"TNR"; font-style:italic; src:url("file:///mnt/c/Windows/Fonts/timesi.ttf"); }
+  @font-face { font-family:"TNR"; font-weight:700; font-style:italic; src:url("file:///mnt/c/Windows/Fonts/timesbi.ttf"); }
+  @font-face { font-family:"CNR"; src:url("file:///mnt/c/Windows/Fonts/cour.ttf"); }
+  @page { size: A4; margin: 14mm 15mm 14mm 15mm; }
   * { box-sizing: border-box; }
-  html, body { margin:0; color:var(--ink); font-family:"Ubuntu Sans","Ubuntu","DejaVu Sans",sans-serif; font-size:9.2pt; line-height:1.34; }
-  h1 { font-size:17pt; margin:0 0 2px; letter-spacing:-0.3px; }
-  h2 { font-size:11.5pt; margin:11px 0 4px; padding-bottom:1px; border-bottom:1.2px solid var(--ink); }
-  h3 { font-size:9.6pt; margin:6px 0 2px; }
-  p { margin:3px 0; text-align:justify; }
-  .meta { color:var(--muted); font-size:8.8pt; margin-bottom:4px; }
-  .meta a { color:var(--ink); }
-  .abs { background:var(--bg2); border-radius:6px; padding:6px 9px; margin:4px 0 2px; }
-  table { border-collapse:collapse; width:100%; font-size:8pt; margin:3px 0; }
-  th, td { border-bottom:1px solid var(--line); padding:2px 4px; text-align:left; vertical-align:top; }
-  th { background:var(--bg2); }
-  .cols { display:flex; gap:10px; }
+  html, body { margin:0; color:#000; font-family:"TNR","Times New Roman","DejaVu Serif",serif; font-size:10pt; line-height:1.2; }
+  h1 { font-size:16pt; margin:0 0 3px; text-align:center; font-weight:700; }
+  h2 { font-size:12pt; margin:10px 0 3px; font-weight:700; }
+  h3 { font-size:10pt; margin:6px 0 2px; }
+  p { margin:0 0 4px; text-align:justify; }
+  a { color:#0563C1; text-decoration:underline; }
+  .meta { text-align:center; font-size:10pt; margin-bottom:6px; }
+  table { border-collapse:collapse; width:100%; font-size:9pt; margin:4px 0 6px; line-height:1.15; }
+  th, td { border:0.5pt solid #000; padding:1px 4px; text-align:left; vertical-align:top; }
+  th { font-weight:700; }
+  .cols { display:flex; gap:12px; }
   .cols > * { flex:1; min-width:0; }
-  figure { margin:5px 0; }
-  figure img, figure svg { width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:3px; }
-  figcaption { font-size:7.9pt; color:var(--muted); margin-top:2px; line-height:1.3; }
-  .persona { display:flex; gap:8px; border:1px solid var(--line); border-radius:6px; padding:5px 7px; }
-  .persona img { width:62px; height:62px; object-fit:cover; border-radius:5px; }
-  .persona .n { font-weight:700; font-size:9.6pt; }
-  .persona p { font-size:8.2pt; text-align:left; margin:1px 0; }
-  .find { border-left:3px solid var(--accent); padding:1px 0 1px 8px; margin:7px 0; }
-  .find b.f { color:var(--accent); }
-  ul { margin:2px 0 2px 16px; padding:0; } li { margin:1px 0; }
-  .small { font-size:8pt; }
-  code { font-family:"DejaVu Sans Mono",monospace; font-size:7.8pt; background:var(--bg2); padding:0 2px; border-radius:2px; }
-  .refs { font-size:7pt; line-height:1.22; }
-  .k { display:inline-block; font-size:7pt; background:#1d1d1f; color:#fff; border-radius:2px; padding:0 3px; }
-  table.attr { font-size:7.4pt; line-height:1.22; } .attr td, .attr th { padding:0.5px 3px; }
+  figure { margin:6px 0; }
+  figure img, figure svg { width:100%; height:auto; display:block; }
+  figcaption { font-size:9pt; margin-top:3px; line-height:1.15; text-align:center; }
+  .persona { display:flex; gap:8px; }
+  .persona img { width:62px; height:62px; object-fit:cover; }
+  .persona .n { font-weight:700; }
+  .persona p { text-align:left; margin:1px 0; }
+  .find { margin:0 0 6px; text-align:justify; }
+  ul { margin:2px 0 4px 18px; padding:0; } li { margin:1px 0; text-align:justify; }
+  .small { font-size:10pt; }
+  code { font-family:"CNR","Courier New",monospace; font-size:9pt; }
+  .refs { font-size:8.5pt; line-height:1.15; }
+  table.attr { font-size:8.5pt; line-height:1.1; } .attr td, .attr th { padding:0.5px 4px; }
   .num td { text-align:right; } .num td:first-child { text-align:left; }
   figure, .persona, h2, tr { break-inside: avoid; }
   h2 { break-after: avoid; }
@@ -43,25 +45,26 @@
 <body>
 
 <h1>LagLens: Comparing and Diagnosing Robot Execution Strategies Under Inference Latency</h1>
-<div class="meta"><b>Interface:</b> LagLens &nbsp;·&nbsp; <b>Theme:</b> VIS + AI &nbsp;·&nbsp; <b>Live demo:</b> <a href="https://joowan1108.github.io/laglens/">https://joowan1108.github.io/laglens/</a>
-  &nbsp;·&nbsp; <b>Source:</b> <code>src/</code> (run locally: <code>python3 -m http.server 8000 --directory src</code>)</div>
+<div class="meta">Interface: LagLens &nbsp;&nbsp;|&nbsp;&nbsp; Theme: VIS + AI<br>
+Live demo: <a href="https://joowan1108.github.io/laglens/">https://joowan1108.github.io/laglens/</a><br>
+Source: <code>src/</code> (run locally with <code>python3 -m http.server 8000 --directory src</code>)</div>
 <h2>Motivation</h2>
-<p>Large robot policies, such as vision-language-action models, can need hundreds of milliseconds per plan. They plan a <b>chunk</b> of 16 actions from one camera picture and execute the first <i>h</i> (<b>horizon</b>). As the plan arrives <i>d</i> × 100 ms after its picture (<b>latency</b>), the robot either <b>waits</b> (sync) or keeps executing the old plan and switches when the new one arrives (<b>async</b>: naive, or inpaint, which makes the new plan continue the old one). Waiting costs time; moving means acting on an outdated picture and <b>jumping</b> when plans switch.</p>
-<p>Which choice is best depends on the <b>target</b>: a block on a table waits for the robot, but a rolling ball moves away while the robot stands still. The strategy and <i>h</i> must therefore be compared for each kind of target, and there success rates alone fall short:</p>
+<p>Large robot policies, such as vision-language-action models, can need hundreds of milliseconds per plan. They plan a <i>chunk</i> of 16 actions from one camera picture and execute the first <i>h</i> (<i>horizon</i>). As the plan arrives <i>d</i> × 100 ms after its picture (<i>latency</i>), the robot either waits (sync) or keeps executing the old plan and switches when the new one arrives (async: naive, or inpaint, which makes the new plan continue the old one). Waiting costs time; moving means acting on an outdated picture and jumping when plans switch.</p>
+<p>Which choice is best depends on the target: a block on a table waits for the robot, but a rolling ball moves away while the robot stands still. The strategy and <i>h</i> must therefore be compared for each kind of target, and there success rates alone fall short:</p>
 <ul>
   <li><b>Noise.</b> Policies sample their actions, so the same start state can succeed in one run and fail in the next; with 30 episodes, the difference of two success rates has a standard error of about 13 points. Since the differences change with the target, each has to be tested again for each kind of target.</li>
   <li><b>No cause.</b> A drop from waiting looks the same as one from jumps, and which of them matters changes with the target: waiting hurts most when the target moves away, while jumps can matter when a still object must be pushed precisely. The rate also hides which start states flip, and videos show neither the plan being executed nor the age of its picture.</li>
 </ul>
-<p><b>LagLens</b> therefore compares {{N_SCHED}} schedules (strategy × latency × horizon) for a still (PushT) and a moving target (Catch), on the same {{N_SEEDS}} start states with three runs each, tests every difference against chance within each task, and leads from “which schedule is better at my latency, beyond chance?” down to “which start states flip, and which chunk switch broke this episode?”.</p>
+<p>LagLens therefore compares {{N_SCHED}} schedules (strategy × latency × horizon) for a still (PushT) and a moving target (Catch), on the same {{N_SEEDS}} start states with three runs each, tests every difference against chance within each task, and leads from “which schedule is better at my latency, beyond chance?” down to “which start states flip, and which chunk switch broke this episode?”.</p>
 
-<h2>1 · What: Data Abstraction</h2>
+<h2>1. What: Data Abstraction</h2>
 <p>We generated the data in simulation. <b>PushT</b>: push a T-block onto a goal with the pretrained <code>lerobot/diffusion_pusht</code> policy. <b>Catch the ball</b> (ours): touch a rolling ball within 8 s, with a small Diffusion Policy we trained. Schedules: strategy × <i>d</i> ∈ {0, 2, 4} × <i>h</i> ∈ {4, 8, 11} = {{N_SCHED}}, each run three times (run 0 + two re-runs with other sampling noise) from the start states {{SEED_MIN}}–{{SEED_MAX}}.
-  <b>Dataset:</b> a <b>table</b> of {{N_EP}} episodes × {{N_ATTR}} attributes; each run-0 episode links to <b>temporal</b> tables of steps ({{N_STEPS}}) and chunks ({{N_CHUNKS}}, 16 planned 2-D actions each) in a 2-D <b>spatial</b> workspace. Keys define the item; everything else is a value. ↑ / ↓ = the better direction (the others have none); empty = not defined for that task or episode.</p>
+  <b>Dataset:</b> a table of {{N_EP}} episodes × {{N_ATTR}} attributes; each run-0 episode links to temporal tables of steps ({{N_STEPS}}) and chunks ({{N_CHUNKS}}, 16 planned 2-D actions each) in a 2-D spatial workspace. Keys define the item; everything else is a value. ↑ / ↓ = the better direction (the others have none); empty = not defined for that task or episode.</p>
 <table class="attr">
   <tr><th style="width:22%">Attribute</th><th style="width:12%">Type</th><th style="width:20%">Levels / range</th><th>Meaning</th></tr>
-  <tr><td>task, strategy <span class="k">KEY</span></td><td>nominal</td><td>PushT, Catch · sync, naive, inpaint</td><td>task; how a new chunk replaces the old one</td></tr>
-  <tr><td>latency <i>d</i>, horizon <i>h</i> <span class="k">KEY</span></td><td>ordinal</td><td>0 &lt; 2 &lt; 4 · 4 &lt; 8 &lt; 11 steps</td><td>delay picture → plan (100 ms steps); actions executed per chunk</td></tr>
-  <tr><td>replicate, seed <span class="k">KEY</span> · schedule</td><td>ordinal · nominal</td><td>0, 1, 2 · {{SEED_MIN}}–{{SEED_MAX}} · {{N_SCHED}} ids</td><td>run; paired start state; id = strategy_d_h (derived)</td></tr>
+  <tr><td>task, strategy (key)</td><td>nominal</td><td>PushT, Catch · sync, naive, inpaint</td><td>task; how a new chunk replaces the old one</td></tr>
+  <tr><td>latency <i>d</i>, horizon <i>h</i> (key)</td><td>ordinal</td><td>0 &lt; 2 &lt; 4 · 4 &lt; 8 &lt; 11 steps</td><td>delay picture → plan (100 ms steps); actions executed per chunk</td></tr>
+  <tr><td>replicate, seed (key) · schedule</td><td>ordinal · nominal</td><td>0, 1, 2 · {{SEED_MIN}}–{{SEED_MAX}} · {{N_SCHED}} ids</td><td>run; paired start state; id = strategy_d_h (derived)</td></tr>
   <tr><td>success ↑</td><td>nominal (binary)</td><td>0, 1</td><td>PushT: &gt; 95 % of the T in the goal; Catch: ball touched</td></tr>
   <tr><td>steps_to_success ↓</td><td>ratio (steps)</td><td>{{STS_RANGE}} · {{STS_RANGE_R}}</td><td>steps until success (PushT · Catch); empty if failed</td></tr>
   <tr><td>coverage_final, _max ↑</td><td>ratio</td><td>{{COV_RANGE}} · {{COVMAX_RANGE}}</td><td>PushT: share of the T in the goal at the end · at best</td></tr>
@@ -74,29 +77,29 @@
   <tr><td>inner_step_mean · jerk_mean ↓ · path_len</td><td>ratio (px)</td><td>{{INNER_RANGE}} · {{JERK_RANGE}} · {{PATH_RANGE}}</td><td>step size within a plan · roughness of the motion · distance travelled</td></tr>
 </table>
 
-<h2>2 · Who: Personas</h2>
+<h2>2. Who: Personas</h2>
 <div class="cols">
   <div class="persona"><img src="../slides/assets/persona_primary.jpg"><div>
-    <div class="n">Mara Jensen <span class="small" style="font-weight:400">· primary · 28 · PhD student, robot learning lab, Copenhagen</span></div>
+    <div class="n">Mara Jensen <span style="font-weight:400">· primary · 28 · PhD student, robot learning lab, Copenhagen</span></div>
     <p><b>Goals / needs:</b> her vision-language-action policy needs ≈ 400 ms per chunk; she must choose strategy and <i>h</i>, and explain <i>why</i> episodes fail. She needs evidence tied to the chunks a failed episode executed.</p>
     <p><b>Pain:</b> only success tables and videos; cannot tell waiting, outdated plans, jumps and chance apart.</p></div></div>
   <div class="persona"><img src="../slides/assets/persona_secondary.jpg"><div>
-    <div class="n">Arjun Mehta <span class="small" style="font-weight:400">· secondary · 37 · ML platform engineer, Seoul</span></div>
+    <div class="n">Arjun Mehta <span style="font-weight:400">· secondary · 37 · ML platform engineer, Seoul</span></div>
     <p><b>Goals / needs:</b> his serving stack delivers every plan 200 ms after its picture; he must set one default strategy and <i>h</i> for customers whose robots handle still objects or moving ones. He needs a ranking that says which differences are real.</p>
     <p><b>Pain:</b> curves from other robots; no idea whether a difference is real or luck.</p></div></div>
 </div>
 <p class="small"><b>Difference:</b> Mara is a policy expert who must explain failures, so she goes from the ranking of schedules down to single episodes and the chunks they executed; Arjun is a systems engineer who needs one robust default, so he mainly reads the ranking and how sure each difference is, for still and moving targets.</p>
 
-<h2>3 · Why: Task Abstraction</h2>
+<h2>3. Why: Task Abstraction</h2>
 <table>
   <tr><th>#</th><th>Action → target</th><th>Why</th><th>Expected outcome</th></tr>
-  <tr><td><b>T1</b></td><td><b>Compare → trends</b> of success and costs across schedules</td><td>pick a schedule for the latency she has</td><td>a ranking, separated from chance</td></tr>
-  <tr><td><b>T2</b></td><td><b>Locate → outliers</b>: start states whose outcome flips between two schedules</td><td>rates hide which situations break</td><td>the flipping start states, and whether they repeat</td></tr>
-  <tr><td><b>T3</b></td><td><b>Identify → features</b>: when and where a flipped episode waits, plans from an old picture or jumps</td><td>diagnose the mechanism</td><td>a cause tied to specific chunks</td></tr>
-  <tr><td><b>T4</b></td><td><b>Discover → correlation</b> between jumps and failure over paired episodes</td><td>test “failures come with jumps”</td><td>evidence per start state</td></tr>
+  <tr><td><b>T1</b></td><td>Compare → trends of success and costs across schedules</td><td>pick a schedule for the latency she has</td><td>a ranking, separated from chance</td></tr>
+  <tr><td><b>T2</b></td><td>Locate → outliers: start states whose outcome flips between two schedules</td><td>rates hide which situations break</td><td>the flipping start states, and whether they repeat</td></tr>
+  <tr><td><b>T3</b></td><td>Identify → features: when and where a flipped episode waits, plans from an old picture or jumps</td><td>diagnose the mechanism</td><td>a cause tied to specific chunks</td></tr>
+  <tr><td><b>T4</b></td><td>Discover → correlation between jumps and failure over paired episodes</td><td>test “failures come with jumps”</td><td>evidence per start state</td></tr>
 </table>
 
-<h2>4 · How: Vis Idiom Design</h2>
+<h2>4. How: Vis Idiom Design</h2>
 <figure style="width:66%;margin:4px auto">
   <img src="fig_overview.png">
   <figcaption><b>Figure 1.</b> LagLens. All five views share one baseline/candidate pair, one start state and one selection.</figcaption>
@@ -104,37 +107,37 @@
 <p>Because one run of 30 start states is noisy (a plain re-run flips {{P_RR_MIN}}–{{P_RR_MAX}} PushT start states), every difference is shown with the spread of three runs and tested over all compared pairs; its plausible range inverts the same test, so it misses 0 exactly when the pair is framed. A compares only pairs with one cause ({{P_NCMP}} of the {{P_NPAIRS}} pairs of the {{N_SCHED}} schedules: same latency, or same strategy and <i>h</i> across latencies, or against <i>d</i> = 0), and A draws, at my latency, only those pairs, each once.</p>
 <table>
   <tr><th style="width:17%">View (task)</th><th style="width:55%">Idiom — why</th><th>Interaction</th></tr>
-  <tr><td><b>A</b> Pair Overview (T1, T2)</td><td>One table at my latency, one row per strategy × <i>h</i>: a <b>triangular matrix</b> (which strategy and <i>h</i>), a <b>vs. no latency</b> column (each schedule against sync at <i>d</i> = 0) and a <b>ranking column</b> (absolute value, three runs). Colour = difference on the same start states (purple = better); <b>frame</b> = unlikely chance. <i>Why:</i> T1 compares every pair of nominal × ordinal schedules, and a matrix shows all pairs at once with a diverging hue for a signed difference; one latency at a time keeps it at 9 rows, independent of the number of start states.</td><td>click a cell = that pair everywhere; ⇄ swap; my latency (2 / 4)</td></tr>
-  <tr><td><b>B</b> Latency Response (T1)</td><td><b>Line chart</b>, x = <i>d</i>, y = success or cost (mean of three runs), black line = the baseline; only the baseline's and the candidate's series, i.e. their strategy and <i>h</i> at every latency (shape + hue = strategy, dash = <i>h</i>); hollow marks = each run; an orange band = the candidate's plausible range; ★ = a check run (PushT: no latency, first 4 actions skipped). <i>Why:</i> latency is ordinal with few levels and the value is a ratio, so position on a common scale with connected lines shows the trend; two series keep it readable.</td><td>click = candidate (the baseline follows to its latency, so the pair keeps one cause)</td></tr>
-  <tr><td><b>C</b> Paired Start-State Table (T2, T4)</td><td><b>Table lens</b>, one row per start state grouped by flip; outcome cells per run (≈ = not repeatable) and a <b>dumbbell</b> of the cost, baseline → candidate. <i>Why:</i> start states are paired items (T2, T4): one row each keeps outcome and cost side by side, and grouping by flip puts the rows T2 looks for together; it grows by one row per start state.</td><td>click = replay that run; brush = select start states (A, B recompute)</td></tr>
-  <tr><td><b>D</b> Workspace Replay (T3)</td><td>Both runs on <b>one map</b>: executed and planned paths, jumps in magenta, a dotted outline of what the plan's picture showed. <i>Why:</i> actions are 2-D positions, so where a jump or an old picture pushes the robot is spatial (T3).</td><td>play, scrub</td></tr>
-  <tr><td><b>E</b> Execution Timeline (T3)</td><td><b>Gantt lanes</b> think / act per run, jump bars, and the outcome curve on a shared time axis. <i>Why:</i> thinking and acting overlap in time; lanes on one axis hold a whole episode (up to 300 steps) and show when (T3).</td><td>brush a window → D</td></tr>
+  <tr><td><b>A</b> Pair Overview (T1, T2)</td><td>One table at my latency, one row per strategy × <i>h</i>: a triangular matrix (which strategy and <i>h</i>), a vs. no latency column (each schedule against sync at <i>d</i> = 0) and a ranking column (absolute value, three runs). Colour = difference on the same start states (purple = better); frame = unlikely chance. <i>Why:</i> T1 compares every pair of nominal × ordinal schedules, and a matrix shows all pairs at once with a diverging hue for a signed difference; one latency at a time keeps it at 9 rows, independent of the number of start states.</td><td>click a cell = that pair everywhere; ⇄ swap; my latency (2 / 4)</td></tr>
+  <tr><td><b>B</b> Latency Response (T1)</td><td>Line chart, x = <i>d</i>, y = success or cost (mean of three runs), black line = the baseline; only the baseline's and the candidate's series, i.e. their strategy and <i>h</i> at every latency (shape + hue = strategy, dash = <i>h</i>); hollow marks = each run; an orange band = the candidate's plausible range; ★ = a check run (PushT: no latency, first 4 actions skipped). <i>Why:</i> latency is ordinal with few levels and the value is a ratio, so position on a common scale with connected lines shows the trend; two series keep it readable.</td><td>click = candidate (the baseline follows to its latency, so the pair keeps one cause)</td></tr>
+  <tr><td><b>C</b> Paired Start-State Table (T2, T4)</td><td>Table lens, one row per start state grouped by flip; outcome cells per run (≈ = not repeatable) and a dumbbell of the cost, baseline → candidate. <i>Why:</i> start states are paired items (T2, T4): one row each keeps outcome and cost side by side, and grouping by flip puts the rows T2 looks for together; it grows by one row per start state.</td><td>click = replay that run; brush = select start states (A, B recompute)</td></tr>
+  <tr><td><b>D</b> Workspace Replay (T3)</td><td>Both runs on one map: executed and planned paths, jumps in magenta, a dotted outline of what the plan's picture showed. <i>Why:</i> actions are 2-D positions, so where a jump or an old picture pushes the robot is spatial (T3).</td><td>play, scrub</td></tr>
+  <tr><td><b>E</b> Execution Timeline (T3)</td><td>Gantt lanes think / act per run, jump bars, and the outcome curve on a shared time axis. <i>Why:</i> thinking and acting overlap in time; lanes on one axis hold a whole episode (up to 300 steps) and show when (T3).</td><td>brush a window → D</td></tr>
 </table>
 <p class="small">Colour has one meaning per hue: baseline black, candidate orange; sync blue, naive reddish purple, inpaint green (always with ●■◆); magenta = jump; purple = better (colour-blind checked).</p>
 
-<h2>5 · Sketch</h2>
+<h2>5. Sketch</h2>
 <figure style="width:54%;margin:4px auto">
   <img src="sketch.svg">
   <figcaption><b>Figure 2.</b> Sketch of the layout and its links (purple): ① cell → pair, ② ranking row → candidate, ③ B point → candidate, ④ brush → A, B recompute, ⑤ row → replay, ⑥ time window → D.</figcaption>
 </figure>
 
-<h2>6 · Implementation</h2>
-<p><code>src/</code>: ES modules + <b>d3.js v7 only</b>; one shared state with a <code>d3.dispatch</code> bus links the views; replay logs load lazily per schedule; URL parameters reproduce every figure. In the repository (<a href="https://github.com/joowan1108/laglens">github.com/joowan1108/laglens</a>), <code>scripts/</code> generate the rollouts, derive the metrics and fill every number in this report from the data. <code>scripts/ui_test.py</code> runs {{N_UI_CHECKS}} checks in a headless browser (all pass) and recomputes A's frames independently. The statistics run in the browser: the exact sign-flip test per pair, the Benjamini–Hochberg adjustment over all {{P_NCMP}} compared pairs and the adjusted plausible ranges; brushing start states in C recomputes A and B on that selection, without frames (testing outcomes picked by hand would be circular).</p>
+<h2>6. Implementation</h2>
+<p><code>src/</code>: ES modules + d3.js v7 only; one shared state with a <code>d3.dispatch</code> bus links the views; replay logs load lazily per schedule; URL parameters reproduce every figure. In the repository (<a href="https://github.com/joowan1108/laglens">github.com/joowan1108/laglens</a>), <code>scripts/</code> generate the rollouts, derive the metrics and fill every number in this report from the data. <code>scripts/ui_test.py</code> runs {{N_UI_CHECKS}} checks in a headless browser (all pass) and recomputes A's frames independently. The statistics run in the browser: the exact sign-flip test per pair, the Benjamini–Hochberg adjustment over all {{P_NCMP}} compared pairs and the adjusted plausible ranges; brushing start states in C recomputes A and B on that selection, without frames (testing outcomes picked by hand would be circular).</p>
 
-<h2>7 · Case Study: Mara chooses a schedule for 400 ms</h2>
+<h2>7. Case Study: Mara chooses a schedule for 400 ms</h2>
 <p>Mara opens LagLens on PushT at <i>d</i> = 4 (her latency), then switches the task to Catch to see whether the answer holds in a moving world. Differences are in percentage points of success over 30 start states × 3 runs, as A and B show them.</p>
 <figure style="width:84%;margin:4px auto"><img src="fig_pairs.png"><figcaption><b>Figure 3.</b> A (one row per strategy × h; last column: success at d = 4, ▌ = not distinguishable from the best) and B, PushT, pair sync d4 h4 → inpaint d4 h4.</figcaption></figure>
 <div class="cols" style="align-items:flex-start">
   <figure style="flex:0.75"><img src="fig_catch_pairs.png"><figcaption><b>Figure 4.</b> B, Catch, sync d0 h4 (black line) → naive d4 h4: sync falls with latency, naive stays near.</figcaption></figure>
   <div style="flex:1.25"><div class="find"><b class="f">Finding 1: where the world moves, waiting costs sync; naive async loses far less.</b>
-  <i>Mara switches to Catch, clicks A's “vs. no latency” cell of naive h4 and reads B (Fig. 4).</i> At equal <i>d</i> and <i>h</i>, all strategies plan from equally old pictures; only sync also waits with no new action ({{P_IDLE_4}} % of the steps at <i>d</i>4 <i>h</i>4). Its robot then only settles onto the last target, so its plans are a little outdated too (median {{P_TM_SYNC}} px of motion per plan vs. {{P_TM_NAIVE}} and {{P_TM_INPAINT}} px for naive and inpaint, all runs). In <b>Catch</b>, sync loses {{C_W4_4}}, {{C_W4_8}} and {{C_W4_11}} from <i>d</i> = 0 to 4 (and {{C_W2_4}} already at 200 ms), while naive async at 400 ms differs from sync without latency by {{C_N0_RNG}} points (Fig. 4), none framed: a loss of more than {{C_N0_LO}} points is unlikely, a small one is not excluded; inpaint is, in three settings, framed below it ({{C_BELOW_TXT}}), and these losses grow with ball speed ({{C_SPD_SLOW}} points for the slowest third of start states, {{C_SPD_FAST}} for the fastest), which fits inpaint tying each new plan to the older one; we did not test this mechanism. Fig. 5 shows why sync loses: it waits while the ball rolls away. In <b>PushT</b>, where the block waits, sync also loses at <i>h</i> ≥ 8 ({{P_W4_8}}, {{P_W4_11}}): here the cost is time, since at <i>d</i>4 <i>h</i>8 it waits {{P_IDLE_8}} % of the 300 steps and {{P_LONG_8}} % of its successes without latency took longer than the {{P_LEFT_8}} steps left to act. Async at <i>d</i> = 4 is lower than sync without latency too (four cases, one framed), so whether async avoids the cost there is not established.</div></div>
+  <i>Mara switches to Catch, clicks A's “vs. no latency” cell of naive h4 and reads B (Fig. 4).</i> At equal <i>d</i> and <i>h</i>, all strategies plan from equally old pictures; only sync also waits with no new action ({{P_IDLE_4}} % of the steps at <i>d</i>4 <i>h</i>4). Its robot then only settles onto the last target, so its plans are a little outdated too (median {{P_TM_SYNC}} px of motion per plan vs. {{P_TM_NAIVE}} and {{P_TM_INPAINT}} px for naive and inpaint, all runs). In Catch, sync loses {{C_W4_4}}, {{C_W4_8}} and {{C_W4_11}} from <i>d</i> = 0 to 4 (and {{C_W2_4}} already at 200 ms), while naive async at 400 ms differs from sync without latency by {{C_N0_RNG}} points (Fig. 4), none framed: a loss of more than {{C_N0_LO}} points is unlikely, a small one is not excluded; inpaint is, in three settings, framed below it ({{C_BELOW_TXT}}), and these losses grow with ball speed ({{C_SPD_SLOW}} points for the slowest third of start states, {{C_SPD_FAST}} for the fastest), which fits inpaint tying each new plan to the older one; we did not test this mechanism. Fig. 5 shows why sync loses: it waits while the ball rolls away. In PushT, where the block waits, sync also loses at <i>h</i> ≥ 8 ({{P_W4_8}}, {{P_W4_11}}): here the cost is time, since at <i>d</i>4 <i>h</i>8 it waits {{P_IDLE_8}} % of the 300 steps and {{P_LONG_8}} % of its successes without latency took longer than the {{P_LEFT_8}} steps left to act. Async at <i>d</i> = 4 is lower than sync without latency too (four cases, one framed), so whether async avoids the cost there is not established.</div></div>
 </div>
 
 <div class="cols" style="align-items:flex-start">
   <figure style="flex:0.75"><img src="fig_f5_catch.png"><figcaption><b>Figure 5.</b> D, Catch, start state 1010, t = 20: sync (black) is still {{S10_DS}} px from the ball and never touches it; inpaint (orange) touches it at t = {{S10_TI}} (run 0). Over three runs: inpaint {{S10_I3}} of 3, sync {{S10_S3}} of 3.</figcaption></figure>
   <div style="flex:1.25">
     <div class="find"><b class="f">Finding 2: in PushT, strategies differ detectably only at h = 4, consistent with async skipping the plan's first actions.</b>
-      <i>Back in PushT, she reads A's ranking column (Fig. 3) and clicks the “vs. no latency” cells, so B shows sync d0 against naive and inpaint d4, with the ★ check run.</i> At <i>d</i> = 4, <i>h</i> = 4, sync succeeds in {{P_M_SYNC_4}} %, naive in {{P_M_NAIVE_4}} % and inpaint in {{P_M_INPAINT_4}} % (mean of three runs). With <i>h</i> ≥ 8 none of the {{P_SAME8_N}} strategy pairs at equal latency is framed (differences up to {{P_SAME8_MAXD}} points, plausible ranges up to ±{{P_SAME8_MAXCI}}: not detected, not shown equal), and the ranking marks {{P_TIE4}} of the 9 schedules at <i>d</i> = 4 as not distinguishable from the best (Fig. 3). Even without latency, sync is poor at <i>h</i> = 4 ({{P_D0_4}} % vs. {{P_D0_8}} % at <i>h</i> = 8); this is not an artefact of our 10-step sampler: with the checkpoint's own 100-step DDPM, sync without latency reaches {{DDPM_4}} % at <i>h</i> = 4 and {{DDPM_8}} % at <i>h</i> = 8 (one run; ours: {{DDIM_4}} % and {{DDIM_8}} %), and <i>h</i> = 8 is the checkpoint's own setting. <b>Why?</b> The views raise a hypothesis. Async inference discards the first <i>d</i> actions of every plan, which are already outdated when it arrives: at <i>d</i> = 4 it executes actions 5–8, sync actions 1–4. B (baseline sync d0, candidate naive or inpaint d4) shows that at <i>h</i> = 4 success rises with the number of skipped actions ({{SK0_4}} % with none, {{SK2_4}} % with 2, {{SK4_4}} % with 4), and not at <i>h</i> = 8 ({{SK0_8}} %, {{SK2_8}} %, {{SK4_8}} %). In the schedules, skipping and latency change together, so we tested the hypothesis with a check run, drawn in B (★ in Fig. 3): sync <i>without</i> latency that skips the first 4 actions of every plan (its plans are also fresher, so it isolates skipping only approximately). It reaches {{SKIP4_4}} % at <i>h</i> = 4 (vs. {{SK0_4}} %), but {{SKIP4_8}} % at <i>h</i> = 8 (vs. {{SK0_8}} %) and {{SKIP4_11}} % at <i>h</i> = 11 (vs. {{SK0_11}} %). This is consistent with the first actions of a PushT plan being the weak ones at a short horizon, and with async's gain there coming mainly from skipping them ({{SKIP4_4}} % without any latency, vs. {{SK4_4}} % for async at <i>d</i> = 4), not from acting while thinking.</div>
+      <i>Back in PushT, she reads A's ranking column (Fig. 3) and clicks the “vs. no latency” cells, so B shows sync d0 against naive and inpaint d4, with the ★ check run.</i> At <i>d</i> = 4, <i>h</i> = 4, sync succeeds in {{P_M_SYNC_4}} %, naive in {{P_M_NAIVE_4}} % and inpaint in {{P_M_INPAINT_4}} % (mean of three runs). With <i>h</i> ≥ 8 none of the {{P_SAME8_N}} strategy pairs at equal latency is framed (differences up to {{P_SAME8_MAXD}} points, plausible ranges up to ±{{P_SAME8_MAXCI}}: not detected, not shown equal), and the ranking marks {{P_TIE4}} of the 9 schedules at <i>d</i> = 4 as not distinguishable from the best (Fig. 3). Even without latency, sync is poor at <i>h</i> = 4 ({{P_D0_4}} % vs. {{P_D0_8}} % at <i>h</i> = 8); this is not an artefact of our 10-step sampler: with the checkpoint's own 100-step DDPM, sync without latency reaches {{DDPM_4}} % at <i>h</i> = 4 and {{DDPM_8}} % at <i>h</i> = 8 (one run; ours: {{DDIM_4}} % and {{DDIM_8}} %), and <i>h</i> = 8 is the checkpoint's own setting. Why? The views raise a hypothesis. Async inference discards the first <i>d</i> actions of every plan, which are already outdated when it arrives: at <i>d</i> = 4 it executes actions 5–8, sync actions 1–4. B (baseline sync d0, candidate naive or inpaint d4) shows that at <i>h</i> = 4 success rises with the number of skipped actions ({{SK0_4}} % with none, {{SK2_4}} % with 2, {{SK4_4}} % with 4), and not at <i>h</i> = 8 ({{SK0_8}} %, {{SK2_8}} %, {{SK4_8}} %). In the schedules, skipping and latency change together, so we tested the hypothesis with a check run, drawn in B (★ in Fig. 3): sync <i>without</i> latency that skips the first 4 actions of every plan (its plans are also fresher, so it isolates skipping only approximately). It reaches {{SKIP4_4}} % at <i>h</i> = 4 (vs. {{SK0_4}} %), but {{SKIP4_8}} % at <i>h</i> = 8 (vs. {{SK0_8}} %) and {{SKIP4_11}} % at <i>h</i> = 11 (vs. {{SK0_11}} %). This is consistent with the first actions of a PushT plan being the weak ones at a short horizon, and with async's gain there coming mainly from skipping them ({{SKIP4_4}} % without any latency, vs. {{SK4_4}} % for async at <i>d</i> = 4), not from acting while thinking.</div>
   </div>
 </div>
 <div class="cols" style="align-items:flex-start">
@@ -146,13 +149,13 @@
 
   </div>
 </div>
-<p><b>Outcome.</b> At 400 ms with <i>h</i> = 4, Mara should use inpaint ({{P_M_INPAINT_4}} % vs. {{P_M_SYNC_4}} % for sync); from <i>h</i> = 8 on, no strategy is detectably better in PushT (differences up to {{P_SAME8_MAXD}} points remain possible), and for moving targets she avoids sync. Arjun sets A to <i>d</i> = 2: in Catch the ranking marks all {{C_TIE2}} async schedules as not distinguishable from the best and all sync schedules as worse; in PushT {{P_TIE2}} schedules tie with the best. <b>Naive async with <i>h</i> = 8</b> is never framed below the best in either task, at 200 or at 400 ms: its mean gap to the best is {{N8_GAP_MIN}}–{{N8_GAP_MAX}} points. A tie is not proof of equality: the plausible ranges allow a loss of up to {{N8_LO}} points, a margin he keeps as the known risk.</p>
+<p><b>Outcome.</b> At 400 ms with <i>h</i> = 4, Mara should use inpaint ({{P_M_INPAINT_4}} % vs. {{P_M_SYNC_4}} % for sync); from <i>h</i> = 8 on, no strategy is detectably better in PushT (differences up to {{P_SAME8_MAXD}} points remain possible), and for moving targets she avoids sync. Arjun sets A to <i>d</i> = 2: in Catch the ranking marks all {{C_TIE2}} async schedules as not distinguishable from the best and all sync schedules as worse; in PushT {{P_TIE2}} schedules tie with the best. Naive async with <i>h</i> = 8 is never framed below the best in either task, at 200 or at 400 ms: its mean gap to the best is {{N8_GAP_MIN}}–{{N8_GAP_MAX}} points. A tie is not proof of equality: the plausible ranges allow a loss of up to {{N8_LO}} points, a margin he keeps as the known risk.</p>
 
 <h2>Limitations and Related Work</h2>
 <p class="small">Simulation only, one policy per task (PushT with a 10-step sampler), constant latency in 100 ms steps, and 30 start states; no user study yet. RL visual analytics (DQNViz, DRLViz, Dynamics Explorer) inspect one agent's training or internals, and robot log viewers replay single runs. LagLens combines a tested, paired comparison of execution schedules of one policy with a replay of the chunks behind each difference.</p>
 
 <h2>AI Usage Disclosure</h2>
-<p class="small">Built with <b>Claude Code (Anthropic, Claude Opus 5.5)</b>. <b>Written by AI:</b> the survey, all scripts (incl. the Catch task and its policy), the code in <code>src/</code>, tests, slides, sketches, personas, and this report's text and figures; separate AI agents reviewed the work. <b>By the student:</b> the topic and every design decision, after inspecting each version (e.g. the moving-target task, three runs and testing on all, A as one table without duplicate cells, B with only the pair, all runs replayable, the check run), and approval of every deployment. A dated log is in <code>docs/ai_disclosure.md</code> of the repository.</p>
+<p class="small">Built with Claude Code (Anthropic, Claude Opus 5.5). <b>Written by AI:</b> the survey, all scripts (incl. the Catch task and its policy), the code in <code>src/</code>, tests, slides, sketches, personas, and this report's text and figures; separate AI agents reviewed the work. <b>By the student:</b> the topic and every design decision, after inspecting each version (e.g. the moving-target task, three runs and testing on all, A as one table without duplicate cells, B with only the pair, all runs replayable, the check run), and approval of every deployment. A dated log is in <code>docs/ai_disclosure.md</code> of the repository.</p>
 
 <h2>References &amp; Credits</h2>
 <p class="refs">Chi et al. Diffusion Policy. RSS 2023 · Zhao et al. ACT. RSS 2023 · Black et al. π0. 2024 · Black, Galliker, Levine. Real-Time Execution of Action Chunking Flow Policies. NeurIPS 2025 · Shukor et al. SmolVLA. 2025 · Lugmayr et al. RePaint. CVPR 2022 · Munzner. Visualization Analysis and Design. 2014 · Gleicher et al. Visual comparison for information visualization. Inf. Vis. 2011 · Rao, Card. The Table Lens. CHI 1994 · Good. Permutation, Parametric and Bootstrap Tests of Hypotheses. 2005 · Benjamini, Hochberg. JRSS-B 1995 · Benjamini, Yekutieli. False coverage-statement rate. JASA 2005 · Wang et al. DQNViz. IEEE TVCG 2019 · Jaunet et al. DRLViz. Comput. Graph. Forum 2020 · He et al. Dynamics Explorer. PacificVis 2020 · Demšar. Statistical comparisons of classifiers over multiple data sets. JMLR 2006. <b>Software:</b> d3.js 7.9.0 (ISC) · LeRobot and <code>lerobot/diffusion_pusht</code> (Apache-2.0) · gym-pusht (MIT) · PyTorch (BSD) · diffusers (Apache-2.0) · Playwright (Apache-2.0). Portraits: public-domain StyleGAN images (Wikimedia Commons).</p>
