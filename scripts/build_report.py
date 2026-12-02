@@ -240,7 +240,7 @@ def three_run_tokens(eps):
         t[f"SK0_{h}"] = f"{m(f'sync_d0_h{h}'):.0f}"
         for d in (2, 4):
             lo, hi = sorted(m(f"{c}_d{d}_h{h}") for c in ("naive", "inpaint"))
-            t[f"SK{d}_{h}"] = "–".join(dict.fromkeys((f"{lo:.0f}", f"{hi:.0f}")))
+            t[f"SK{d}_{h}"] = f"{lo:.0f}–{hi:.0f} %" if f"{lo:.0f}" != f"{hi:.0f}" else f"{lo:.0f} % (both)"
     assert m("sync_d0_h4") < min(m(f"{c}_d2_h4") for c in ("naive", "inpaint"))
     assert all(m(f"{c}_d2_h4") < m(f"{c}_d4_h4") for c in ("naive", "inpaint")), "h4: success rises with skipped actions"
     assert max(m(f"{c}_d4_h8") for c in ("naive", "inpaint")) < m("sync_d0_h8"), "h8: no such rise"
