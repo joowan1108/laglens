@@ -118,9 +118,10 @@ function render() {
     g.select(".ln").attr("x", 4).attr("y", 10).attr("font-weight", 800).attr("font-size", 11.5).attr("fill", L.txt)
       .html(() => { const q = DATA.schedById.get(L.which === "ref" ? state.ref : state.cand);
         return `${L.which === "ref" ? "baseline" : "candidate"} ${e.success ? "✓" : "✗"} <tspan fill="${STRAT_COLOR[q.strategy]}">${STRAT_GLYPH[q.strategy]}</tspan>`; });
-    g.select(".tk0").attr("x", m.l - 5).attr("y", Math.max(motH - 2, 32)).attr("text-anchor", "end").attr("font-size", 9).text("jumps");
+    // no "jumps" label beside the track: it always met "think" just below; the legend above names the bars
+    g.select(".tk0").text("");
     // scale of the jump track, written at its top left, outside the plot (the time cursor never covers it)
-    g.selectAll("text.sk").data([0]).join("text").attr("class", "sk axis-title").attr("x", m.l - 5).attr("y", Math.max(motH - 13, 21)).attr("text-anchor", "end")
+    g.selectAll("text.sk").data([0]).join("text").attr("class", "sk axis-title").attr("x", m.l - 5).attr("y", Math.max(motH - 13, 24)).attr("text-anchor", "end")
       .attr("font-size", 8.5).attr("fill", COLOR.seam).text(capped ? `top = ${gmax.toFixed(0)} px ▲` : `top = ${gmax.toFixed(0)} px`)
       .call((q) => q.selectAll("title").data(capped ? [0] : []).join("title").text(`bars above ${gmax.toFixed(0)} px are cut at the top and marked ▲ (largest: ${gtrue.toFixed(0)} px)`));
     // ordinary motion: commanded displacement per step, on the jump scale (clipped at the top)
@@ -196,9 +197,10 @@ function render() {
   cg.select(".xax").attr("transform", `translate(0,${covBot})`).call(d3.axisBottom(x).ticks(10).tickSize(3)).call((q) => q.select(".domain").attr("stroke", "#c9c9cf"));
   cg.select(".thr").attr("x1", m.l).attr("x2", w - m.r).attr("y1", yc(thr)).attr("y2", yc(thr)).attr("stroke", "#77777f").attr("stroke-dasharray", "4 3");
   cg.select(".thrt").attr("x", m.l + 4).attr("y", yc(thr) - 4).attr("stroke", "#fff").attr("stroke-width", 3).attr("paint-order", "stroke").attr("text-anchor", "start").text(ball ? "touch: within 40 px" : "success threshold 95 %");
-  cg.select(".yt").attr("x", 4).attr("y", covTop - 8).text(ball ? "pusher–ball distance" : "block–goal coverage");
+  // the track title sits right of the axis, so it never meets the top tick label ("100%")
+  cg.select(".yt").attr("x", m.l + 4).attr("y", covTop - 8).text(ball ? "pusher–ball distance" : "block–goal coverage");
   // the threshold's label starts after the track title when the two would share a line
-  const ytEnd = 4 + cg.select(".yt").node().getComputedTextLength() + 10;
+  const ytEnd = m.l + 4 + cg.select(".yt").node().getComputedTextLength() + 10;
   if (Math.abs((yc(thr) - 4) - (covTop - 8)) < 12) cg.select(".thrt").attr("x", Math.max(m.l + 4, ytEnd));
   svg.selectAll("text.xt").data([0]).join("text").attr("class", "xt axis-title").attr("x", w - m.r).attr("y", h - 2).attr("text-anchor", "end")
     .text("time step t (10 Hz) · drag = select window · click = move cursor");

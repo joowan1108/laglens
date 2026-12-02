@@ -443,6 +443,33 @@ with sync_playwright() as p:
       return m ? [m.left + m.width / 2, m.top + m.height / 2] : null; }""")
     if pt: pg.mouse.click(pt[0], pt[1]); pg.wait_for_timeout(500)
     ok("a click on a lane mark inside E's window also keeps the window", pt is not None and S("win") == [194, 224])
+    # regression guards from the final review: A prints every value at common window sizes (a maximised
+    # browser on a 1080p screen is ~940 px high), no value spills out of its cell, and E's labels never overlap
+    overlap = """(sels) => { const groups = sels === 'lanes' ? [...document.querySelectorAll('#timeline g.lane')].map(g => [...g.querySelectorAll(':scope > text')])
+        : [[...document.querySelectorAll(sels)]];
+      return groups.some(els => { const bs = els.filter(e => e.textContent.trim()).map(e => e.getBoundingClientRect());
+      for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { const p = bs[i], q = bs[j];
+        if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) return true; } return false; }); }"""
+    for (vw, vh) in [(1920, 1080), (1920, 1000), (1920, 940), (1707, 830), (1680, 1000), (1366, 768), (1280, 720), (2560, 1300)]:
+        for show in ("success_rate", "jump_mean"):
+            pg.set_viewport_size({"width": vw, "height": vh})
+            pg.goto(f"http://127.0.0.1:{port}/index.html?ref=naive_d4_h4&cand=inpaint_d4_h4&seed=1018&show={show}")
+            pg.wait_for_function("window.LagLens && document.querySelectorAll('#timeline svg .bars rect').length > 5", timeout=30000)
+            pg.wait_for_timeout(500)
+            n, spill = pg.evaluate("""() => { const cs = +document.querySelector('#pairs rect.pc').getAttribute('width');
+              const v = [...document.querySelectorAll('#pairs text.pv')]; return [v.length, v.some(t => t.getComputedTextLength() > cs)]; }""")
+            ok(f"{vw}×{vh}, {show}: A prints all {n} cell values inside their cells", n == 45 and not spill)
+        pg.goto(f"http://127.0.0.1:{port}/index.html?ref=naive_d4_h4&cand=inpaint_d4_h4&seed=1018")
+        pg.wait_for_function("window.LagLens && document.querySelectorAll('#timeline svg .bars rect').length > 5", timeout=30000)
+        pg.wait_for_timeout(500)
+        ok(f"{vw}×{vh}: E's lane labels and axis labels do not overlap",
+           pg.locator("#timeline g.lane").count() == 2 and not pg.evaluate(overlap, "lanes")
+           and not pg.evaluate(overlap, "#timeline .yt, #timeline .yax text"))
+    ok("D's jump-to link looks like a link", pg.evaluate("getComputedStyle(document.querySelector('#workspace text.split')).textDecorationLine") == "underline")
+    pg.click("#helpBtn")
+    for _ in range(5): pg.click("#guideNext"); pg.wait_for_timeout(80)
+    ok("guide step D explains the start and the link in separate sentences",
+       pg.inner_text("#guideTitle").startswith("D") and "explains the pair. Lines:" in pg.inner_text("#guideBody"))
     b.close()
 srv.shutdown()
 

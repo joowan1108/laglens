@@ -179,16 +179,20 @@ function render() {
     .attr("x", (q) => pos(q)[0]).attr("y", (q) => pos(q)[1]).attr("width", cs - 1).attr("height", cs - 1)
     .attr("fill", (q) => (q.na ? "#f1f1f4" : col(q.v))).attr("opacity", (q) => (involved(q) ? 1 : 0.18))
     .attr("stroke-width", (q) => (q.sig ? 1.6 : 1)).attr("stroke", (q) => (q.sig ? COLOR.ink : "none")).style("cursor", "pointer");
-  const showNum = cs >= 22;
+  const showNum = cs >= 16;  // values are fitted to the cell below (smaller type for small cells)
   svg.selectAll("text.pv").data(showNum ? cells : [], ck).join("text").attr("class", "pv")
     .attr("pointer-events", "none").attr("x", (q) => pos(q)[0] + (cs - 1) / 2).attr("y", (q) => pos(q)[1] + (cs - 1) / 2 + 3.5)
-    .attr("text-anchor", "middle").attr("font-size", Math.min(11, cs * 0.4)).attr("font-weight", (q) => (q.sig ? 700 : 400)).attr("opacity", (q) => (involved(q) ? 1 : 0.18))
+    .attr("text-anchor", "middle").attr("font-size", Math.min(11, Math.max(7.5, cs * 0.42))).attr("font-weight", (q) => (q.sig ? 700 : 400)).attr("opacity", (q) => (involved(q) ? 1 : 0.18))
     .attr("fill", (q) => (q.na ? COLOR.muted : Math.abs(q.v) / M > 0.5 ? "#fff" : COLOR.ink))
     .text((q) => {
       if (q.na) return "n/a";
       // the swapped pair's own cell reads the pair's way round (⇄), the other cells keep the table's orientation
       const k = Math.round(q.v * (Mt0.pct ? 100 : 1)) * (flipped && q === cur ? -1 : 1);
       return `${flipped && q === cur ? "⇄" : ""}${k > 0 ? `+${k}` : k < 0 ? `−${-k}` : "0"}`;
+    })
+    .each(function () {  // a value wider than its cell gets smaller type, so it never spills into the next cell
+      let fs = +this.getAttribute("font-size");
+      while (this.getComputedTextLength() > cs - 3 && fs > 6.5) { fs -= 0.5; this.setAttribute("font-size", fs); }
     });
   sel.on("mousemove", (ev, q) => {
     const Mt = METRICS[state.metric];

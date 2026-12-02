@@ -162,9 +162,10 @@ svg text { -webkit-user-select: none; user-select: none; }
 .controls .cseg { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; }
 .controls .seg button:disabled { opacity: 0.45; cursor: default; }
 .controls .seg button.on { background: #1d1d1f; color: #fff; }
-/* laptop widths: A and B are stacked instead of squeezed side by side (A keeps cells large enough for
-   their values, B its labels); the page is taller and scrolls instead of shrinking every view */
-@media (max-width: 1600px) {
+/* laptop widths, and wide but short windows (a maximised browser on a 1080p screen is about 940 px
+   high): A and B are stacked instead of squeezed side by side (A keeps cells large enough for their
+   values, B its labels); the page is taller and scrolls instead of shrinking every view */
+@media (max-width: 1600px), (max-height: 999px) {
   #app { min-height: 1500px; }
   #rowTop { flex-direction: column; flex: 62 1 0; }
   #pA { flex: 58 1 0; } #pB { flex: 42 1 0; }

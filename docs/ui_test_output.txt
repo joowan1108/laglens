@@ -123,5 +123,31 @@ PASS  a new pair whose candidate is better opens on a start state the candidate 
 PASS  ⇄ swap keeps the start state
 PASS  a click inside E's window moves the cursor there and keeps the window
 PASS  a click on a lane mark inside E's window also keeps the window
+PASS  1920×1080, success_rate: A prints all 45 cell values inside their cells
+PASS  1920×1080, jump_mean: A prints all 45 cell values inside their cells
+PASS  1920×1080: E's lane labels and axis labels do not overlap
+PASS  1920×1000, success_rate: A prints all 45 cell values inside their cells
+PASS  1920×1000, jump_mean: A prints all 45 cell values inside their cells
+PASS  1920×1000: E's lane labels and axis labels do not overlap
+PASS  1920×940, success_rate: A prints all 45 cell values inside their cells
+PASS  1920×940, jump_mean: A prints all 45 cell values inside their cells
+PASS  1920×940: E's lane labels and axis labels do not overlap
+PASS  1707×830, success_rate: A prints all 45 cell values inside their cells
+PASS  1707×830, jump_mean: A prints all 45 cell values inside their cells
+PASS  1707×830: E's lane labels and axis labels do not overlap
+PASS  1680×1000, success_rate: A prints all 45 cell values inside their cells
+PASS  1680×1000, jump_mean: A prints all 45 cell values inside their cells
+PASS  1680×1000: E's lane labels and axis labels do not overlap
+PASS  1366×768, success_rate: A prints all 45 cell values inside their cells
+PASS  1366×768, jump_mean: A prints all 45 cell values inside their cells
+PASS  1366×768: E's lane labels and axis labels do not overlap
+PASS  1280×720, success_rate: A prints all 45 cell values inside their cells
+PASS  1280×720, jump_mean: A prints all 45 cell values inside their cells
+PASS  1280×720: E's lane labels and axis labels do not overlap
+PASS  2560×1300, success_rate: A prints all 45 cell values inside their cells
+PASS  2560×1300, jump_mean: A prints all 45 cell values inside their cells
+PASS  2560×1300: E's lane labels and axis labels do not overlap
+PASS  D's jump-to link looks like a link
+PASS  guide step D explains the start and the link in separate sentences
 console errors/warnings: 0
 RESULT: PASS

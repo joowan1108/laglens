@@ -292,7 +292,8 @@ function render() {
     .attr("x", 0).attr("y", (q, i) => 62 + i * 14).attr("font-size", 11).attr("fill", (q) => (q.k === "wait" ? "#0072B2" : COLOR.muted))
     .attr("font-weight", (q) => (q.k === "act" ? 400 : 700)).text((q) => q.l);
   svg.selectAll("text.split").data([0]).join("text").attr("class", "split").attr("x", cx).attr("y", below ? side + 12 + 100 : 6 + 2 * 96 + 10)
-    .attr("font-size", 10.5).attr("fill", COLOR.muted)
+    .attr("font-size", 10.5).attr("fill", opened === null ? COLOR.muted : "#1f5fbf")
+    .style("text-decoration", opened === null ? null : "underline")
     .text(opened === null ? "the two runs stay together" : `▶ jump to t = ${opened.t}: ${opened.why}`)
     .each(function () {  // fits the space beside the board (smaller type, then shortened)
       const room = w - cx - 4; let fs = 10.5; this.style.fontSize = `${fs}px`;
