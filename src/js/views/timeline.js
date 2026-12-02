@@ -251,6 +251,12 @@ function bindBrush(bg, m, w, covBot, n) {
       }
       const [a, b] = ev.selection.map((v) => Math.max(0, Math.min(n - 1, Math.round(x.invert(v)))));
       if (b <= a) { update({ win: null, t: a }); return; }
+      // a click inside the current window (no drag) only moves the cursor, as the axis note says
+      if (state.win && state.win[0] === a && state.win[1] === b) {
+        const [mx] = d3.pointer(ev.sourceEvent, svg.node());
+        update({ t: Math.max(a, Math.min(b, Math.round(x.invert(mx)))) });
+        return;
+      }
       update({ win: [a, b], t: a });
     });
   bg.call(brush);

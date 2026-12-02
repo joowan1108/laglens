@@ -115,5 +115,6 @@ PASS  task switch back to PushT (T-goal and T-block again, no ball)
 PASS  URL ?task=catch opens the Catch data
 PASS  the address bar follows the state (task, pair, show, start state, run, selection)
 PASS  reloading that address restores the view
+PASS  a click inside E's window moves the cursor there and keeps the window
 console errors/warnings: 0
 RESULT: PASS
